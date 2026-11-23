@@ -30,7 +30,7 @@ AuthCard {
     }
     function stateText() {
         if (cardState === "queued") return "Waiting for its turn"
-        if (cardState === "touch") return "Touch your security key"
+        if (cardState === "touch") return "Touch your security key to approve · Escape cancels" + (secondsLeft > 0 ? " · " + Math.ceil(secondsLeft) + " s" : "")
         if (cardState === "error") return "This request failed"
         if (cardState === "cancelled") return "Cancelled"
         return "Approve to use your security key" + (secondsLeft > 0 ? " · " + Math.ceil(secondsLeft) + " s" : "")
@@ -49,7 +49,8 @@ AuthCard {
     showInput: false
     showSubmit: cardState === "waiting"
     submitEnabled: cardState === "waiting"
-    submitOnEnter: true
+    // The touch is the approval; Enter approves only the older two-step "waiting" state.
+    submitOnEnter: cardState === "waiting"
     submitLabel: "Approve"
     cancelLabel: "Cancel"
     blinkIcon: cardState === "touch"
