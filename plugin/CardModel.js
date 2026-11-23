@@ -44,6 +44,8 @@ function parse(p) {
   if (p.action === "close") return {ok: true, card: {action: "close", requestKey: p.requestKey}}
   if (p.action !== "show") return {ok: false, error: "unknown action"}
   if (!isString(p.title)) return {ok: false, error: "bad title"}
+  if (p.subtitle !== undefined && !isString(p.subtitle)) return {ok: false, error: "bad subtitle"}
+  if (p.command !== undefined && !isString(p.command)) return {ok: false, error: "bad command"}
   if (STATES.indexOf(p.state) === -1) return {ok: false, error: "unknown state"}
   if (!Array.isArray(p.rows) || p.rows.length > MAX_ROWS) return {ok: false, error: "bad rows"}
   var rows = []
@@ -57,6 +59,7 @@ function parse(p) {
   if (!isString(p.reply) || !REPLY_RE.test(p.reply) || p.reply.indexOf("..") !== -1)
     return {ok: false, error: "bad reply path"}
   return {ok: true, card: {action: "show", requestKey: p.requestKey, title: clean(p.title),
+    subtitle: clean(p.subtitle || ""), command: clean(p.command || ""),
     state: p.state, rows: rows, deadlineUnix: p.deadlineUnix, reply: p.reply}}
 }
 

@@ -34,4 +34,9 @@ eq(m.clean("plain ← text"), "plain ← text", "clean keeps printable unicode")
 const parsed = variant(p => { p.rows[0].value = "evil‮" })
 check(parsed.ok && parsed.card.rows[0].value === "evil\\u202e", "parse cleans row values")
 
+check(!variant(p => { p.command = 5 }).ok, "rejects non-string command")
+const cmd = variant(p => { p.command = "rm\u001b[2J" })
+check(cmd.ok && cmd.card.command === "rm\\x1b[2J", "parse cleans the command")
+check(variant(p => { delete p.subtitle; delete p.command }).ok, "subtitle and command are optional")
+
 console.log(passed + " passed")

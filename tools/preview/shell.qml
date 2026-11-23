@@ -26,19 +26,22 @@ ShellRoot {
         WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
         exclusionMode: ExclusionMode.Ignore
         Card {
-            anchors.centerIn: parent
-            focus: true
-            title: root.card ? root.card.title : ""
-            state: root.card ? root.card.state : "waiting"
-            rows: root.card ? root.card.rows : []
+            id: card
+            anchors.horizontalCenter: parent.horizontalCenter
+            y: Math.max(40, (parent.height - card.anchorHeight) / 2)
+            width: card.implicitWidth
+            card: root.card
             moreWaiting: Number(Quickshell.env("AUTH_CARDS_MORE") || 0)
             secondsLeft: 17
             accent: "#e6a23c"
-            background: "#101315"
-            foreground: "#cacccc"
-            fontFamily: "JetBrainsMono Nerd Font"
-            onApproveRequested: console.log("REPLY APPROVE")
+            onSubmitRequested: console.log("REPLY APPROVE")
             onCancelRequested: console.log("REPLY CANCEL")
+            Component.onCompleted: focusInput()
+            Timer {
+                interval: 500
+                running: root.card !== null && Quickshell.env("AUTH_CARDS_DETAILS") === "1"
+                onTriggered: card.toggleDetails()
+            }
         }
     }
 }

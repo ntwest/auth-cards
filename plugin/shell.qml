@@ -107,23 +107,24 @@ Item {
         WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
         exclusionMode: ExclusionMode.Ignore
         Rectangle { anchors.fill: parent; color: root.scrim }
+        MouseArea { anchors.fill: parent; onClicked: card.focusInput() }
         Card {
             id: card
-            anchors.centerIn: parent
-            width: Math.min(implicitWidth, panel.width - 32)
+            anchors.horizontalCenter: parent.horizontalCenter
+            y: Math.max(Style.space(16), (panel.height - card.anchorHeight) / 2)
+            width: Math.min(card.implicitWidth, panel.width - Style.gapsOut * 2)
+            height: Math.min(implicitHeight, panel.height - y - Style.space(16))
             focus: true
-            unit: Style.space(1)
-            title: root.current ? root.current.title : ""
-            state: root.current ? root.current.state : "waiting"
-            rows: root.current ? root.current.rows : []
+            card: root.current
             moreWaiting: Math.max(0, root.cards.length - 1)
             secondsLeft: root.current ? root.current.deadlineUnix - root.now : 0
             accent: root.accent
             background: root.background
             foreground: root.foreground
             fontFamily: root.fontFamily
-            onApproveRequested: root.answer("APPROVE")
+            onSubmitRequested: root.answer("APPROVE")
             onCancelRequested: root.answer("CANCEL")
+            Component.onCompleted: focusInput()
         }
     }
 }

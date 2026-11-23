@@ -1,3 +1,4 @@
 .superpowers/
 tools/preview/Card.qml
 tools/preview/CardModel.js
+tools/preview/AuthCard.qml
