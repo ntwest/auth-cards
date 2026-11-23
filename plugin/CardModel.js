@@ -63,7 +63,40 @@ function parse(p) {
     state: p.state, rows: rows, deadlineUnix: p.deadlineUnix, reply: p.reply}}
 }
 
+// The cards after `c` arrives: a show replaces the card with its key in place, keeping whether it
+// was announced, or joins the end; a close removes it.
+function upsert(cards, c) {
+  var next = []
+  var replaced = false
+  for (var i = 0; i < cards.length; i++) {
+    if (cards[i].requestKey !== c.requestKey) next.push(cards[i])
+    else if (c.action === "show") {
+      c.announced = cards[i].announced === true
+      next.push(c)
+      replaced = true
+    }
+  }
+  if (c.action === "show" && !replaced) next.push(c)
+  return next
+}
+
+// The card on screen that has not yet been reported to its caller as SHOWN, or null.
+function toAnnounce(cards) {
+  return cards.length && cards[0].announced !== true ? cards[0] : null
+}
+
+// Splits cards into those still within their deadline and those past it, in any state.
+function sweep(cards, now) {
+  var keep = [], expired = []
+  for (var i = 0; i < cards.length; i++)
+    (now >= cards[i].deadlineUnix ? expired : keep).push(cards[i])
+  return {keep: keep, expired: expired}
+}
+
 if (typeof module !== "undefined" && module.exports) {
+  module.exports.upsert = upsert
+  module.exports.toAnnounce = toAnnounce
+  module.exports.sweep = sweep
   module.exports.parse = parse
   module.exports.clean = clean
 }

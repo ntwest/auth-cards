@@ -1,7 +1,9 @@
 // ntw.auth-cards: hosts approval cards. Summoned with a protocol v1 payload
 // (protocol/card-v1.schema.json); see CardModel.js for the checks. Replies go to the payload's
 // FIFO as one line, APPROVE, CANCEL or CLOSED, written on a child's stdin and only into an
-// existing FIFO the user owns, so a gone caller never leaves a regular file behind.
+// existing FIFO the user owns, so a gone caller never leaves a regular file behind. When a card
+// first comes to the front it also gets SHOWN, and the caller acts only after that. Every card,
+// in any state, is cancelled at its deadline.
 import QtQuick
 import Quickshell
 import Quickshell.Io
@@ -33,16 +35,17 @@ Item {
             console.warn("auth-cards: refused payload:", r.error)
             return
         }
-        var c = r.card
-        var next = []
-        var replaced = false
-        for (var i = 0; i < cards.length; i++) {
-            if (cards[i].requestKey !== c.requestKey) next.push(cards[i])
-            else if (c.action === "show") { next.push(c); replaced = true }
-        }
-        if (c.action === "show" && !replaced) next.push(c)
-        cards = next
+        cards = CardModel.upsert(cards, r.card)
         if (!cards.length) hideSelf()
+        announce()
+    }
+
+    // Tells the card at the front, once, that it is on screen.
+    function announce() {
+        var c = CardModel.toAnnounce(cards)
+        if (!c || !panel.visible) return
+        c.announced = true
+        reply(c, "SHOWN")
     }
 
     // Called by the shell's hide: every open card is closed.
@@ -61,6 +64,7 @@ Item {
         }
         cards = cards.slice(1)
         if (!cards.length) hideSelf()
+        announce()
     }
 
     function hideSelf() {
@@ -92,8 +96,12 @@ Item {
         running: root.current !== null
         onTriggered: {
             root.now = Date.now() / 1000
-            if (root.current && root.current.state === "waiting" && root.now >= root.current.deadlineUnix)
-                root.answer("CANCEL")
+            var swept = CardModel.sweep(root.cards, root.now)
+            if (!swept.expired.length) return
+            for (var i = 0; i < swept.expired.length; i++) root.reply(swept.expired[i], "CANCEL")
+            root.cards = swept.keep
+            if (!root.cards.length) root.hideSelf()
+            root.announce()
         }
     }
 

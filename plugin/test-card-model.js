@@ -39,4 +39,25 @@ const cmd = variant(p => { p.command = "rm\u001b[2J" })
 check(cmd.ok && cmd.card.command === "rm\\x1b[2J", "parse cleans the command")
 check(variant(p => { delete p.subtitle; delete p.command }).ok, "subtitle and command are optional")
 
+// Card list handling: the host announces SHOWN once per card, when it is first on screen,
+// and closes every card past its deadline whatever its state.
+const a = {requestKey: "aaaaaaaa", action: "show", state: "touch", deadlineUnix: 100}
+const b = {requestKey: "bbbbbbbb", action: "show", state: "touch", deadlineUnix: 200}
+let list = m.upsert([], a)
+eq(list.map(c => c.requestKey), ["aaaaaaaa"], "upsert adds a card")
+eq(m.toAnnounce(list), a, "the first card is announced")
+list[0].announced = true
+eq(m.toAnnounce(list), null, "a card is announced once")
+list = m.upsert(list, Object.assign({}, a, {state: "waiting"}))
+check(list.length === 1 && list[0].state === "waiting" && list[0].announced, "replacing keeps the announcement")
+list = m.upsert(list, b)
+eq(m.toAnnounce(list), null, "a card behind the first is not announced")
+list = m.upsert(list, {requestKey: "aaaaaaaa", action: "close"})
+eq(m.toAnnounce(list), list[0], "the next card is announced when it comes to the front")
+check(list.length === 1 && list[0].requestKey === "bbbbbbbb", "close removes the card")
+const swept = m.sweep([a, b], 150)
+eq(swept.expired.map(c => c.requestKey), ["aaaaaaaa"], "a touch card past its deadline expires")
+eq(swept.keep.map(c => c.requestKey), ["bbbbbbbb"], "a card within its deadline stays")
+eq(m.sweep([b], 200).expired.length, 1, "the deadline itself expires")
+
 console.log(passed + " passed")
