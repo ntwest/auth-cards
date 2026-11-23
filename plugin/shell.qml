@@ -1,6 +1,6 @@
 // ntw.auth-cards: hosts approval cards. Summoned with a protocol v1 payload
 // (protocol/card-v1.schema.json); see CardModel.js for the checks. Replies go to the payload's
-// FIFO as one line, APPROVE, CANCEL or CLOSED, written on a child's stdin and only into an
+// FIFO as one line, APPROVE, CANCEL, EXPIRED or CLOSED, written on a child's stdin and only into an
 // existing FIFO the user owns, so a gone caller never leaves a regular file behind. When a card
 // first comes to the front it also gets SHOWN, and the caller acts only after that. Every card,
 // in any state, is cancelled at its deadline.
@@ -98,7 +98,7 @@ Item {
             root.now = Date.now() / 1000
             var swept = CardModel.sweep(root.cards, root.now)
             if (!swept.expired.length) return
-            for (var i = 0; i < swept.expired.length; i++) root.reply(swept.expired[i], "CANCEL")
+            for (var i = 0; i < swept.expired.length; i++) root.reply(swept.expired[i], CardModel.REPLY_ON_EXPIRY)
             root.cards = swept.keep
             if (!root.cards.length) root.hideSelf()
             root.announce()

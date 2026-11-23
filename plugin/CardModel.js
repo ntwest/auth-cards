@@ -3,6 +3,8 @@
 
 var STATES = ["queued", "waiting", "touch", "busy", "error", "cancelled"]
 var KINDS = ["trusted", "reported", "observed", "warning"]
+// What a card past its deadline answers: nobody answered, which is not the owner's no (CANCEL).
+var REPLY_ON_EXPIRY = "EXPIRED"
 var MAX_ROWS = 16
 var MAX_TEXT = 512
 var KEY_RE = /^[A-Za-z0-9_-]{8,64}$/
@@ -100,6 +102,7 @@ if (typeof module !== "undefined" && module.exports) {
   module.exports.sweep = sweep
   module.exports.parse = parse
   module.exports.clean = clean
+  module.exports.REPLY_ON_EXPIRY = REPLY_ON_EXPIRY
   module.exports.stateText = stateText
 }
 

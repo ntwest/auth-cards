@@ -81,4 +81,6 @@ eq(m.stateText(Object.assign({}, busy.card, {state: "touch"}), 3),
    "Touch your security key to approve · Escape cancels · 3 s", "touch text")
 eq(m.stateText(Object.assign({}, busy.card, {state: "queued"}), 3), "Waiting for its turn", "queued text")
 
+eq(m.REPLY_ON_EXPIRY, "EXPIRED", "a card past its deadline answers EXPIRED, not CANCEL")
+
 console.log(passed + " passed")

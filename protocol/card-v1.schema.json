@@ -112,5 +112,5 @@
       }
     }
   ],
-  "$comment": "Replies, one line each written to the reply FIFO: SHOWN once when the card first comes to the front (a caller acts on nothing before it), then APPROVE, CANCEL or CLOSED. Every card is cancelled at its deadline, in any state. Text is cleaned by the plugin before display: control characters and bidirectional marks escaped, 512 characters per value. Optional subtitle and command show on the face of the card; rows show under Details, except warning rows, which also show on the face."
+  "$comment": "Replies, one line each written to the reply FIFO: SHOWN once when the card first comes to the front (a caller acts on nothing before it), then APPROVE, CANCEL (the owner said no), EXPIRED (the card's deadline passed, in any state: nobody answered) or CLOSED. Text is cleaned by the plugin before display: control characters and bidirectional marks escaped, 512 characters per value. Optional subtitle and command show on the face of the card; rows show under Details, except warning rows, which also show on the face."
 }
