@@ -1,6 +1,7 @@
 // An approval card in the frozen cards' layout (AuthCard.qml): the command, who and where, any
 // warning, the status and the key icon on the face; every row under Details.
 import QtQuick
+import "CardModel.js" as CardModel
 
 AuthCard {
     id: root
@@ -28,20 +29,12 @@ AuthCard {
         if (moreWaiting > 0) out.push({text: moreWaiting + " more waiting"})
         return out
     }
-    function stateText() {
-        if (cardState === "queued") return "Waiting for its turn"
-        if (cardState === "touch") return "Touch your security key to approve · Escape cancels" + (secondsLeft > 0 ? " · " + Math.ceil(secondsLeft) + " s" : "")
-        if (cardState === "error") return "This request failed"
-        if (cardState === "cancelled") return "Cancelled"
-        return "Approve to use your security key" + (secondsLeft > 0 ? " · " + Math.ceil(secondsLeft) + " s" : "")
-    }
-
     requestKind: ""
     title: card ? card.title : ""
     subtitle: card ? card.subtitle : ""
     command: card ? card.command : ""
     warning: warnings()
-    status: stateText()
+    status: CardModel.stateText(card, secondsLeft)
     detailRows: details()
     requestingProcess: null
     processUnavailableText: "Requested on the remote host; details below"
@@ -53,6 +46,6 @@ AuthCard {
     submitOnEnter: cardState === "waiting"
     submitLabel: "Approve"
     cancelLabel: "Cancel"
-    blinkIcon: cardState === "touch"
+    blinkIcon: cardState === "touch" || cardState === "busy"
     dimIcon: cardState === "queued"
 }

@@ -43,6 +43,7 @@
             "queued",
             "waiting",
             "touch",
+            "busy",
             "error",
             "cancelled"
           ]
@@ -82,6 +83,10 @@
         "reply": {
           "type": "string",
           "pattern": "^/run/user/[0-9]+/remote-approval/cards/r\\.[A-Za-z0-9_-]{8,64}$"
+        },
+        "heldBy": {
+          "type": "string",
+          "description": "For state busy: the cancelled request whose touch the key is still waiting out."
         }
       }
     },

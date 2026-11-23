@@ -60,4 +60,25 @@ eq(swept.expired.map(c => c.requestKey), ["aaaaaaaa"], "a touch card past its de
 eq(swept.keep.map(c => c.requestKey), ["bbbbbbbb"], "a card within its deadline stays")
 eq(m.sweep([b], 200).expired.length, 1, "the deadline itself expires")
 
+// The key held by a cancelled request.
+const busy = m.parse(JSON.parse(fs.readFileSync(path.join(dir, "busy.json"), "utf8")))
+check(busy.ok && busy.card.state === "busy", "busy example parses")
+eq(busy.card.heldBy, "/usr/bin/true PRESS-ESCAPE-1", "parse keeps heldBy")
+check(!variant(p => { p.heldBy = 5 }).ok, "rejects non-string heldBy")
+eq(variant(p => { p.heldBy = "a\u202eb" }).card.heldBy, "a\\u202eb", "parse cleans heldBy")
+eq(m.stateText(busy.card, 12),
+   "Key held by the cancelled request '/usr/bin/true PRESS-ESCAPE-1'\n"
+   + "Touch to release it (it will not run), then touch again to approve · Escape cancels · 12 s",
+   "busy text names the cancelled request")
+eq(m.stateText(Object.assign({}, busy.card, {heldBy: ""}), 0),
+   "Key held by a cancelled request\n"
+   + "Touch to release it (it will not run), then touch again to approve · Escape cancels",
+   "busy text without a name")
+const longHeld = m.stateText(Object.assign({}, busy.card, {heldBy: "/usr/bin/" + "x".repeat(80) + " END"}), 0)
+check(longHeld.split("\n")[0].length < 90 && longHeld.indexOf("…") !== -1 && longHeld.indexOf("END'") !== -1,
+      "a long cancelled command keeps its start and end")
+eq(m.stateText(Object.assign({}, busy.card, {state: "touch"}), 3),
+   "Touch your security key to approve · Escape cancels · 3 s", "touch text")
+eq(m.stateText(Object.assign({}, busy.card, {state: "queued"}), 3), "Waiting for its turn", "queued text")
+
 console.log(passed + " passed")

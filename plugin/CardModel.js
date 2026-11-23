@@ -1,7 +1,7 @@
 // The card protocol, version 1: parse and clean a summon payload. Pure functions, shared by
 // shell.qml and test-card-model.js. The schema is protocol/card-v1.schema.json.
 
-var STATES = ["queued", "waiting", "touch", "error", "cancelled"]
+var STATES = ["queued", "waiting", "touch", "busy", "error", "cancelled"]
 var KINDS = ["trusted", "reported", "observed", "warning"]
 var MAX_ROWS = 16
 var MAX_TEXT = 512
@@ -46,6 +46,7 @@ function parse(p) {
   if (!isString(p.title)) return {ok: false, error: "bad title"}
   if (p.subtitle !== undefined && !isString(p.subtitle)) return {ok: false, error: "bad subtitle"}
   if (p.command !== undefined && !isString(p.command)) return {ok: false, error: "bad command"}
+  if (p.heldBy !== undefined && !isString(p.heldBy)) return {ok: false, error: "bad heldBy"}
   if (STATES.indexOf(p.state) === -1) return {ok: false, error: "unknown state"}
   if (!Array.isArray(p.rows) || p.rows.length > MAX_ROWS) return {ok: false, error: "bad rows"}
   var rows = []
@@ -59,7 +60,7 @@ function parse(p) {
   if (!isString(p.reply) || !REPLY_RE.test(p.reply) || p.reply.indexOf("..") !== -1)
     return {ok: false, error: "bad reply path"}
   return {ok: true, card: {action: "show", requestKey: p.requestKey, title: clean(p.title),
-    subtitle: clean(p.subtitle || ""), command: clean(p.command || ""),
+    subtitle: clean(p.subtitle || ""), command: clean(p.command || ""), heldBy: clean(p.heldBy || ""),
     state: p.state, rows: rows, deadlineUnix: p.deadlineUnix, reply: p.reply}}
 }
 
@@ -99,4 +100,33 @@ if (typeof module !== "undefined" && module.exports) {
   module.exports.sweep = sweep
   module.exports.parse = parse
   module.exports.clean = clean
+  module.exports.stateText = stateText
 }
+
+// Keeps the start and the end, which carry the program and the argument that matter.
+function shortenMiddle(text, max) {
+  var chars = Array.from(String(text || ""))
+  if (chars.length <= max) return chars.join("")
+  var keepEnd = Math.ceil((max - 1) * 0.6)
+  var keepStart = max - 1 - keepEnd
+  return chars.slice(0, keepStart).join("") + "\u2026" + chars.slice(chars.length - keepEnd).join("")
+}
+
+// The status line under the command. "busy": the key is still waiting out a cancelled request's
+// touch; a touch only releases it (that request never runs), and the key then asks again for
+// this one. The wording is the frozen polkit card's.
+function stateText(card, secondsLeft) {
+  var left = secondsLeft > 0 ? " \u00b7 " + Math.ceil(secondsLeft) + " s" : ""
+  var state = card ? card.state : "waiting"
+  if (state === "queued") return "Waiting for its turn"
+  if (state === "touch") return "Touch your security key to approve \u00b7 Escape cancels" + left
+  if (state === "busy") {
+    var held = card.heldBy ? "Key held by the cancelled request '" + shortenMiddle(card.heldBy, 48) + "'"
+                           : "Key held by a cancelled request"
+    return held + "\nTouch to release it (it will not run), then touch again to approve \u00b7 Escape cancels" + left
+  }
+  if (state === "error") return "This request failed"
+  if (state === "cancelled") return "Cancelled"
+  return "Approve to use your security key" + left
+}
+
