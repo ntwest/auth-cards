@@ -1,0 +1,46 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "auth-cards/card-v1",
+  "title": "auth-cards summon payload, version 1",
+  "oneOf": [
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["version", "action", "requestKey", "title", "state", "rows", "deadlineUnix", "reply"],
+      "properties": {
+        "version": {"const": 1},
+        "action": {"const": "show"},
+        "requestKey": {"type": "string", "pattern": "^[A-Za-z0-9_-]{8,64}$"},
+        "title": {"type": "string"},
+        "state": {"enum": ["queued", "waiting", "touch", "error", "cancelled"]},
+        "rows": {
+          "type": "array",
+          "maxItems": 16,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["label", "value", "kind"],
+            "properties": {
+              "label": {"type": "string"},
+              "value": {"type": "string"},
+              "kind": {"enum": ["trusted", "reported", "observed", "warning"]}
+            }
+          }
+        },
+        "deadlineUnix": {"type": "number"},
+        "reply": {"type": "string", "pattern": "^/run/user/[0-9]+/remote-approval/cards/r\\.[A-Za-z0-9_-]{8,64}$"}
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["version", "action", "requestKey"],
+      "properties": {
+        "version": {"const": 1},
+        "action": {"const": "close"},
+        "requestKey": {"type": "string", "pattern": "^[A-Za-z0-9_-]{8,64}$"}
+      }
+    }
+  ],
+  "$comment": "Replies, one line written to the reply FIFO: APPROVE, CANCEL or CLOSED. Text is cleaned by the plugin before display: control characters and bidirectional marks escaped, 512 characters per value."
+}

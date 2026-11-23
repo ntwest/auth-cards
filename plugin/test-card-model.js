@@ -1,0 +1,37 @@
+// Unit tests for CardModel.js: `node plugin/test-card-model.js`.
+const assert = require("assert")
+const fs = require("fs")
+const path = require("path")
+const m = require("./CardModel.js")
+let passed = 0
+function check(cond, name) { assert.ok(cond, name); passed++ }
+function eq(a, b, name) { assert.deepStrictEqual(a, b, name); passed++ }
+
+const dir = path.join(__dirname, "..", "protocol", "examples")
+for (const f of fs.readdirSync(dir)) {
+  const r = m.parse(JSON.parse(fs.readFileSync(path.join(dir, f), "utf8")))
+  check(r.ok, "example parses: " + f + " " + (r.error || ""))
+}
+
+const good = JSON.parse(fs.readFileSync(path.join(dir, "approval.json"), "utf8"))
+function variant(change) { const p = JSON.parse(JSON.stringify(good)); change(p); return m.parse(p) }
+
+check(!variant(p => { p.version = 2 }).ok, "rejects unknown version")
+check(!variant(p => { p.reply = "/tmp/x" }).ok, "rejects reply outside cards dir")
+check(!variant(p => { p.reply = "/run/user/1000/remote-approval/cards/../x" }).ok, "rejects reply with ..")
+check(!variant(p => { p.requestKey = "short" }).ok, "rejects short request key")
+check(!variant(p => { p.state = "approved" }).ok, "rejects unknown state")
+check(!variant(p => { p.rows[0].kind = "bold" }).ok, "rejects unknown row kind")
+check(!variant(p => { p.rows = Array(17).fill(p.rows[0]) }).ok, "rejects seventeen rows")
+check(variant(p => { p.rows = Array(16).fill(p.rows[0]) }).ok, "accepts sixteen rows")
+
+eq(m.clean("a\u001bb‮c"), "a\\x1bb\\u202ec", "clean escapes control and bidi")
+eq(m.clean("tab\there"), "tab\\x09here", "clean escapes tab")
+const long = m.clean("x".repeat(600))
+check(long.startsWith("x".repeat(512)) && long.endsWith("… 88 more characters"), "clean caps at 512 with count")
+eq(m.clean("plain ← text"), "plain ← text", "clean keeps printable unicode")
+
+const parsed = variant(p => { p.rows[0].value = "evil‮" })
+check(parsed.ok && parsed.card.rows[0].value === "evil\\u202e", "parse cleans row values")
+
+console.log(passed + " passed")
