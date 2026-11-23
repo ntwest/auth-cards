@@ -1,0 +1,129 @@
+// ntw.auth-cards: hosts approval cards. Summoned with a protocol v1 payload
+// (protocol/card-v1.schema.json); see CardModel.js for the checks. Replies go to the payload's
+// FIFO as one line, APPROVE, CANCEL or CLOSED, written on a child's stdin and only into an
+// existing FIFO the user owns, so a gone caller never leaves a regular file behind.
+import QtQuick
+import Quickshell
+import Quickshell.Io
+import Quickshell.Wayland
+import qs.Commons
+import "CardModel.js" as CardModel
+
+Item {
+    id: root
+    property var shell: null
+    property var manifest: null
+    // Open cards in arrival order; the first is shown.
+    property var cards: []
+    readonly property var current: cards.length ? cards[0] : null
+    property real now: Date.now() / 1000
+
+    // The theme interface: the only place this plugin reads the shell's theme.
+    readonly property color accent: Color.pick("remote-privilege.accent", "#e6a23c")
+    readonly property color background: Color.polkit.background
+    readonly property color foreground: Color.polkit.text
+    readonly property color scrim: Color.polkit.scrim
+    readonly property string fontFamily: Style.font.menuFamily
+
+    function open(payloadJson) {
+        var p = null
+        try { p = JSON.parse(payloadJson || "") } catch (e) { return }
+        var r = CardModel.parse(p)
+        if (!r.ok) {
+            console.warn("auth-cards: refused payload:", r.error)
+            return
+        }
+        var c = r.card
+        var next = []
+        var replaced = false
+        for (var i = 0; i < cards.length; i++) {
+            if (cards[i].requestKey !== c.requestKey) next.push(cards[i])
+            else if (c.action === "show") { next.push(c); replaced = true }
+        }
+        if (c.action === "show" && !replaced) next.push(c)
+        cards = next
+        if (!cards.length) hideSelf()
+    }
+
+    // Called by the shell's hide: every open card is closed.
+    function close() {
+        for (var i = 0; i < cards.length; i++) reply(cards[i], "CLOSED")
+        cards = []
+    }
+
+    function answer(message) {
+        if (!current) return
+        var c = current
+        reply(c, message)
+        if (message === "APPROVE") {
+            // Stay open; the caller moves the card to "touch" and closes it when done.
+            return
+        }
+        cards = cards.slice(1)
+        if (!cards.length) hideSelf()
+    }
+
+    function hideSelf() {
+        if (root.shell && typeof root.shell.hide === "function")
+            root.shell.hide((root.manifest && root.manifest.id) || "ntw.auth-cards")
+    }
+
+    function reply(card, message) {
+        var proc = replyComponent.createObject(root, {message: message + "\n"})
+        if (!proc) return
+        proc.command = ["timeout", "5", "sh", "-c",
+            "[ -p \"$1\" ] && [ -O \"$1\" ] && dd of=\"$1\" conv=nocreat status=none", "sh", card.reply]
+        proc.running = true
+    }
+
+    Component {
+        id: replyComponent
+        Process {
+            property string message: ""
+            stdinEnabled: true
+            onStarted: { write(message); stdinEnabled = false }
+            onExited: destroy()
+        }
+    }
+
+    Timer {
+        interval: 500
+        repeat: true
+        running: root.current !== null
+        onTriggered: {
+            root.now = Date.now() / 1000
+            if (root.current && root.current.state === "waiting" && root.now >= root.current.deadlineUnix)
+                root.answer("CANCEL")
+        }
+    }
+
+    PanelWindow {
+        id: panel
+        visible: root.current !== null
+        anchors { top: true; bottom: true; left: true; right: true }
+        color: "transparent"
+        WlrLayershell.namespace: "omarchy-auth-cards"
+        WlrLayershell.layer: WlrLayer.Overlay
+        WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
+        exclusionMode: ExclusionMode.Ignore
+        Rectangle { anchors.fill: parent; color: root.scrim }
+        Card {
+            id: card
+            anchors.centerIn: parent
+            width: Math.min(implicitWidth, panel.width - 32)
+            focus: true
+            unit: Style.space(1)
+            title: root.current ? root.current.title : ""
+            state: root.current ? root.current.state : "waiting"
+            rows: root.current ? root.current.rows : []
+            moreWaiting: Math.max(0, root.cards.length - 1)
+            secondsLeft: root.current ? root.current.deadlineUnix - root.now : 0
+            accent: root.accent
+            background: root.background
+            foreground: root.foreground
+            fontFamily: root.fontFamily
+            onApproveRequested: root.answer("APPROVE")
+            onCancelRequested: root.answer("CANCEL")
+        }
+    }
+}

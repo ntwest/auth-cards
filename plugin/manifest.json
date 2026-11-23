@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "id": "ntw.auth-cards",
+  "name": "Authentication cards",
+  "version": "0.1.0",
+  "author": "ntw",
+  "description": "Shared cards for approval requests (remote-approval). Protocol: protocol/card-v1.schema.json.",
+  "kinds": [
+    "panel"
+  ],
+  "keepLoaded": true,
+  "entryPoints": {
+    "panel": "shell.qml"
+  }
+}
