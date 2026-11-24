@@ -127,6 +127,8 @@ function withPin(cards, key, socket, pin) {
 }
 
 function pinField(card) { return !!card && card.state === "pin" && card.pin === "verified" }
+// The submit button's label: a PIN card's sends the PIN; every other card's approves.
+function submitLabel(card) { return pinField(card) ? "Send PIN" : "Approve" }
 function pinWarning(card) { return card && card.state === "pin" && card.pin === "untrusted" ? UNVERIFIED : "" }
 
 // Enter on a PIN card: hands the field to `run(command, stdin)` and clears the field at once.
@@ -183,6 +185,7 @@ if (typeof module !== "undefined" && module.exports) {
   module.exports.clean = clean
   module.exports.REPLY_ON_EXPIRY = REPLY_ON_EXPIRY
   module.exports.stateText = stateText
+  module.exports.submitLabel = submitLabel
   module.exports.pinCommand = pinCommand
   module.exports.pinHelper = pinHelper
   module.exports.fetched = fetched

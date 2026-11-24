@@ -116,6 +116,9 @@ const fetchedText = JSON.stringify({title: "Sign in to b‮", subtitle: "from a"
   eq([list[0].subtitle, list[0].command, list[0].rows[0].value], ["from a", "ssh b", "Wrong PIN, 6 tries left"], "the fetched text")
   eq(m.pinWarning(list[0]), "", "no warning once verified")
   check(m.stateText(list[0], 5).indexOf("7 tries left") !== -1, "the status gives the tries left")
+  eq(m.submitLabel(list[0]), "Send PIN", "the PIN card's button sends the PIN")
+  eq(m.submitLabel(c), "Approve", "a PIN card with no field yet keeps the usual label")
+  eq(m.submitLabel(m.parse(good).card), "Approve", "other cards approve")
   // A wrong PIN: a new summon for the same card, with a new socket, starts again.
   const again = m.parse(Object.assign({}, pinPayload, {pinSocket: "/run/user/1000/remote-approval/pin/q1q2q3q4q5q6.sock", pinTries: 6})).card
   list = m.upsert(list, again)

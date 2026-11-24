@@ -50,7 +50,7 @@ AuthCard {
     // The touch is the approval; Enter approves only the older two-step "waiting" state, or
     // sends the PIN.
     submitOnEnter: showSubmit
-    submitLabel: "Approve"
+    submitLabel: CardModel.submitLabel(card)
     cancelLabel: "Cancel"
     blinkIcon: cardState === "touch" || cardState === "busy"
     dimIcon: cardState === "queued"
