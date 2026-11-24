@@ -81,6 +81,78 @@ eq(m.stateText(Object.assign({}, busy.card, {state: "touch"}), 3),
    "Touch your security key to approve · Escape cancels · 3 s", "touch text")
 eq(m.stateText(Object.assign({}, busy.card, {state: "queued"}), 3), "Waiting for its turn", "queued text")
 
+// PIN mode: the card's text and its PIN field come only from a fetch the helper verified.
+const pinPayload = JSON.parse(fs.readFileSync(path.join(dir, "pin.json"), "utf8"))
+function pinVariant(change) { const p = JSON.parse(JSON.stringify(pinPayload)); change(p); return m.parse(p) }
+check(!pinVariant(p => { p.pinSocket = "/tmp/x.sock" }).ok, "rejects a PIN socket outside the pin dir")
+check(!pinVariant(p => { p.pinSocket = "/run/user/1000/remote-approval/pin/../x.sock" }).ok, "rejects a PIN socket with ..")
+check(!pinVariant(p => { delete p.pinSocket }).ok, "the pin state needs a socket")
+check(!pinVariant(p => { delete p.pinHelper }).ok, "the pin state needs a helper")
+check(!pinVariant(p => { p.pinHelper = "card-pin" }).ok, "rejects a relative helper")
+check(!pinVariant(p => { p.pinTries = -1 }).ok, "rejects negative tries")
+check(!pinVariant(p => { p.pinTries = 1.5 }).ok, "rejects fractional tries")
+check(pinVariant(p => { delete p.pinTries }).ok, "tries are optional")
+const fetchedText = JSON.stringify({title: "Sign in to b‮", subtitle: "from a", command: "ssh b",
+  rows: [{label: "PIN", value: "Wrong PIN, 6 tries left", kind: "warning"}]})
+
+// pin_state_shows_field_only_after_verified_fetch
+{
+  const c = m.parse(pinPayload).card
+  eq(m.pinCommand(c, "fetch"), [pinPayload.pinHelper, "fetch", pinPayload.pinSocket], "fetch runs the helper on the socket")
+  check(!m.pinField(c), "no field before the fetch")
+  check(c.title !== pinPayload.title && c.command === "" && c.rows.length === 0, "the summon's text is not shown")
+  let list = m.fetched([c], c.requestKey, "/run/user/1000/remote-approval/pin/other123.sock", 0, fetchedText)
+  check(!m.pinField(list[0]), "a fetch for an older socket changes nothing")
+  list = m.fetched([c], c.requestKey, c.pinSocket, 0, fetchedText + "\n")
+  check(m.pinField(list[0]), "the field shows after a verified fetch")
+  eq(list[0].title, "Sign in to b\\u202e", "the fetched title, cleaned")
+  eq([list[0].subtitle, list[0].command, list[0].rows[0].value], ["from a", "ssh b", "Wrong PIN, 6 tries left"], "the fetched text")
+  eq(m.pinWarning(list[0]), "", "no warning once verified")
+  check(m.stateText(list[0], 5).indexOf("7 tries left") !== -1, "the status gives the tries left")
+  // A wrong PIN: a new summon for the same card, with a new socket, starts again.
+  const again = m.parse(Object.assign({}, pinPayload, {pinSocket: "/run/user/1000/remote-approval/pin/q1q2q3q4q5q6.sock", pinTries: 6})).card
+  list = m.upsert(list, again)
+  check(!m.pinField(list[0]) && list[0].rows.length === 0, "a new PIN summon fetches again before the field")
+}
+
+// untrusted_fetch_shows_warning_and_no_field
+{
+  const c = m.parse(pinPayload).card
+  for (const [code, out] of [[3, "untrusted\n"], [1, ""], [0, "not json"], [0, "{\"subtitle\":\"no title\"}"]]) {
+    const list = m.fetched([c], c.requestKey, c.pinSocket, code, out)
+    check(!m.pinField(list[0]), "no field after exit " + code + " " + out)
+    eq(m.pinWarning(list[0]), "This card could not be verified", "warning after exit " + code + " " + out)
+  }
+  eq(m.pinWarning(c), "", "no warning while the fetch runs")
+}
+
+// enter_sends_and_clears_field
+{
+  const c = m.fetched([m.parse(pinPayload).card], "p1p2p3p4p5p6", pinPayload.pinSocket, 0, fetchedText)[0]
+  const runs = []
+  const input = {text: "0000"}
+  check(m.pinSubmit(c, input, (cmd, stdin) => runs.push({cmd, stdin, field: input.text})), "Enter sends")
+  eq(runs, [{cmd: [pinPayload.pinHelper, "send", pinPayload.pinSocket], stdin: "0000\n", field: ""}], "the PIN goes on stdin only, the field already cleared")
+  eq(input.text, "", "the field is cleared")
+  const before = m.parse(pinPayload).card
+  const none = {text: "1111"}
+  check(!m.pinSubmit(before, none, () => runs.push("x")) && runs.length === 1, "nothing is sent before the fetch")
+  check(!m.pinSubmit(c, {text: ""}, () => runs.push("x")) && runs.length === 1, "an empty field sends nothing")
+  const sent = m.withPin([c], c.requestKey, c.pinSocket, "sent")[0]
+  check(!m.pinField(sent) && m.stateText(sent, 0) === "Checking the PIN…", "after sending, no field until the service answers")
+  eq(m.withPin([c], c.requestKey, "/run/user/1000/remote-approval/pin/zzzzzzzz.sock", "sent")[0], c, "another socket's send changes nothing")
+  eq(m.pinWarning(m.withPin([c], c.requestKey, c.pinSocket, "untrusted")[0]), "This card could not be verified", "a send refused as untrusted warns")
+}
+
+// escape_cancels_without_sending
+{
+  const c = m.fetched([m.parse(pinPayload).card], "p1p2p3p4p5p6", pinPayload.pinSocket, 0, fetchedText)[0]
+  const input = {text: "0000"}
+  let cancelled = 0
+  m.pinCancel(input, () => cancelled++)
+  eq([cancelled, input.text], [1, ""], "Escape cancels and clears the field")
+}
+
 eq(m.REPLY_ON_EXPIRY, "EXPIRED", "a card past its deadline answers EXPIRED, not CANCEL")
 
 console.log(passed + " passed")

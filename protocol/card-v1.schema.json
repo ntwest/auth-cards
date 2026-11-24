@@ -45,7 +45,8 @@
             "touch",
             "busy",
             "error",
-            "cancelled"
+            "cancelled",
+            "pin"
           ]
         },
         "rows": {
@@ -87,7 +88,35 @@
         "heldBy": {
           "type": "string",
           "description": "For state busy: the cancelled request whose touch the key is still waiting out."
+        },
+        "pinSocket": {
+          "type": "string",
+          "pattern": "^/run/user/[0-9]+/remote-approval/pin/[A-Za-z0-9_-]{8,64}\\.sock$",
+          "description": "For state pin: the key service's socket for this card. The card runs `pinHelper fetch pinSocket` for its text, and shows the PIN field only after that succeeds; Enter runs `pinHelper send pinSocket` with the PIN on stdin."
+        },
+        "pinHelper": {
+          "type": "string",
+          "pattern": "^/",
+          "description": "For state pin: the absolute path of the helper that checks the service and carries the PIN."
+        },
+        "pinTries": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "For state pin: PIN tries the key has left, when known."
         }
+      },
+      "if": {
+        "properties": {
+          "state": {
+            "const": "pin"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "pinSocket",
+          "pinHelper"
+        ]
       }
     },
     {
@@ -112,5 +141,5 @@
       }
     }
   ],
-  "$comment": "Replies, one line each written to the reply FIFO: SHOWN once when the card first comes to the front (a caller acts on nothing before it), then APPROVE, CANCEL (the owner said no), EXPIRED (the card's deadline passed, in any state: nobody answered) or CLOSED. Text is cleaned by the plugin before display: control characters and bidirectional marks escaped, 512 characters per value. Optional subtitle and command show on the face of the card; rows show under Details, except warning rows, which also show on the face."
+  "$comment": "Replies, one line each written to the reply FIFO: SHOWN once when the card first comes to the front (a caller acts on nothing before it), then APPROVE, CANCEL (the owner said no), EXPIRED (the card's deadline passed, in any state: nobody answered) or CLOSED. Text is cleaned by the plugin before display: control characters and bidirectional marks escaped, 512 characters per value. Optional subtitle and command show on the face of the card; rows show under Details, except warning rows, which also show on the face. In state pin the summon's own title, subtitle, command and rows are never shown: the card shows the text the helper fetched from the checked socket, or the warning \"This card could not be verified\" and no field."
 }

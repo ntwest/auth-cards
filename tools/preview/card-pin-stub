@@ -1,0 +1,16 @@
+#!/bin/bash
+# Preview only: stands in for remote-approval's card-pin in gui-sandbox, never installed.
+# AUTH_CARDS_STUB_UNTRUSTED=1 makes fetch fail the service check. send reads its line and
+# discards it, printing nothing of it.
+set -euo pipefail
+case ${1-} in
+fetch)
+  if [[ ${AUTH_CARDS_STUB_UNTRUSTED-} == 1 ]]; then echo untrusted; exit 3; fi
+  printf '%s\n' '{"title":"Sign in to omarchy-basement","subtitle":"ssh from this seat (text from the service)","command":"ssh omarchy-basement","rows":[{"label":"Key","value":"id_ed25519_sk_yk1","kind":"trusted"}]}'
+  ;;
+send)
+  IFS= read -r _
+  echo OK
+  ;;
+*) exit 2 ;;
+esac

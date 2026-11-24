@@ -13,7 +13,7 @@ AuthCard {
 
     function warnings() {
         if (!card) return ""
-        var out = []
+        var out = CardModel.pinWarning(card) ? [CardModel.pinWarning(card)] : []
         for (var i = 0; i < card.rows.length; i++)
             if (card.rows[i].kind === "warning") out.push(card.rows[i].label + ": " + card.rows[i].value)
         return out.join("\n")
@@ -38,12 +38,18 @@ AuthCard {
     detailRows: details()
     requestingProcess: null
     processUnavailableText: "Requested on the remote host; details below"
-    requestIdentity: card ? card.requestKey : ""
-    showInput: false
-    showSubmit: cardState === "waiting"
-    submitEnabled: cardState === "waiting"
-    // The touch is the approval; Enter approves only the older two-step "waiting" state.
-    submitOnEnter: cardState === "waiting"
+    // A new PIN summon for the same card (a wrong PIN) comes with a new socket: the field empties.
+    requestIdentity: card ? card.requestKey + (card.pinSocket || "") : ""
+    // The PIN field shows only once the helper verified the service and fetched its text.
+    showInput: CardModel.pinField(card)
+    promptLabel: "PIN"
+    // The field appears after the fetch, often before the window has focus: take it anyway.
+    onShowInputChanged: if (showInput) Qt.callLater(focusInput)
+    showSubmit: cardState === "waiting" || showInput
+    submitEnabled: showSubmit
+    // The touch is the approval; Enter approves only the older two-step "waiting" state, or
+    // sends the PIN.
+    submitOnEnter: showSubmit
     submitLabel: "Approve"
     cancelLabel: "Cancel"
     blinkIcon: cardState === "touch" || cardState === "busy"

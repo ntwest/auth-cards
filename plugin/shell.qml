@@ -38,6 +38,34 @@ Item {
         cards = CardModel.upsert(cards, r.card)
         if (!cards.length) hideSelf()
         announce()
+        if (r.card.state === "pin") runPin(r.card, "fetch", "")
+    }
+
+    // Runs the card's PIN helper; `stdinLine` (the PIN, for "send") goes only to its stdin.
+    function runPin(c, verb, stdinLine) {
+        var proc = pinComponent.createObject(root, {requestKey: c.requestKey, socket: c.pinSocket,
+            verb: verb, stdinLine: stdinLine})
+        if (!proc) return
+        proc.command = CardModel.pinCommand(c, verb)
+        proc.running = true
+    }
+
+    function pinDone(proc, exitCode, out) {
+        if (proc.verb === "fetch") cards = CardModel.fetched(cards, proc.requestKey, proc.socket, exitCode, out)
+        else if (exitCode !== 0) cards = CardModel.withPin(cards, proc.requestKey, proc.socket, exitCode === 3 ? "untrusted" : "failed")
+    }
+
+    // Escape: the PIN field empties and nothing is sent.
+    function cancelCard() {
+        CardModel.pinCancel(card.input, function() { root.answer("CANCEL") })
+    }
+
+    function sendPin() {
+        var c = current
+        CardModel.pinSubmit(c, card.input, function(command, line) {
+            root.cards = CardModel.withPin(root.cards, c.requestKey, c.pinSocket, "sent")
+            root.runPin(c, "send", line)
+        })
     }
 
     // Tells the card at the front, once, that it is on screen.
@@ -90,6 +118,33 @@ Item {
         }
     }
 
+    Component {
+        id: pinComponent
+        Process {
+            id: helper
+            property string requestKey: ""
+            property string socket: ""
+            property string verb: ""
+            property string stdinLine: ""
+            property int code: -1
+            property bool exitedOnce: false
+            property bool readAll: false
+            stdinEnabled: true
+            stdout: StdioCollector {
+                id: collected
+                waitForEnd: true
+                onStreamFinished: { helper.readAll = true; helper.finish() }
+            }
+            onStarted: { write(stdinLine); stdinLine = ""; stdinEnabled = false }
+            onExited: function(exitCode) { code = exitCode; exitedOnce = true; finish() }
+            function finish() {
+                if (!exitedOnce || !readAll) return
+                root.pinDone(helper, code, collected.text)
+                destroy()
+            }
+        }
+    }
+
     Timer {
         interval: 500
         repeat: true
@@ -130,8 +185,8 @@ Item {
             background: root.background
             foreground: root.foreground
             fontFamily: root.fontFamily
-            onSubmitRequested: root.answer("APPROVE")
-            onCancelRequested: root.answer("CANCEL")
+            onSubmitRequested: CardModel.pinField(root.current) ? root.sendPin() : root.answer("APPROVE")
+            onCancelRequested: root.cancelCard()
             Component.onCompleted: focusInput()
         }
     }
