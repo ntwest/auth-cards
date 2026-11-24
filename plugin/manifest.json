@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "id": "ntw.auth-cards",
+  "id": "remote-approval.auth-cards",
   "name": "Authentication cards",
   "version": "0.1.0",
   "author": "ntw",

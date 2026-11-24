@@ -1,4 +1,4 @@
-// ntw.auth-cards: hosts approval cards. Summoned with a protocol v1 payload
+// remote-approval.auth-cards: hosts approval cards. Summoned with a protocol v1 payload
 // (protocol/card-v1.schema.json); see CardModel.js for the checks. Replies go to the payload's
 // FIFO as one line, APPROVE, CANCEL, EXPIRED or CLOSED, written on a child's stdin and only into an
 // existing FIFO the user owns, so a gone caller never leaves a regular file behind. When a card
@@ -69,7 +69,7 @@ Item {
 
     function hideSelf() {
         if (root.shell && typeof root.shell.hide === "function")
-            root.shell.hide((root.manifest && root.manifest.id) || "ntw.auth-cards")
+            root.shell.hide((root.manifest && root.manifest.id) || "remote-approval.auth-cards")
     }
 
     function reply(card, message) {

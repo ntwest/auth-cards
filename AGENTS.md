@@ -1,7 +1,7 @@
 # auth-cards
 
 The shared look and feel for authentication cards on the Omarchy machines: one Omarchy shell
-`panel` plugin (`ntw.auth-cards`) that shows cards, and the display protocol that summons them.
+`panel` plugin (`remote-approval.auth-cards`) that shows cards, and the display protocol that summons them.
 It knows nothing about PAM, SSH or keys. Its one consumer so far is `seat-agent-proxy` in
 `/mnt/work/projects/remote-approval` (crate `card-client`). Design:
 `/mnt/work/projects/omarchy-auth-prompts/docs/superpowers/specs/2026-11-22-remote-approval-design.md`,
