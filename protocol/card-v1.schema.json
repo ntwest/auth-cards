@@ -92,12 +92,7 @@
         "pinSocket": {
           "type": "string",
           "pattern": "^/run/user/[0-9]+/remote-approval/pin/[A-Za-z0-9_-]{8,64}\\.sock$",
-          "description": "For state pin: the key service's socket for this card. The card runs `pinHelper fetch pinSocket` for its text, and shows the PIN field only after that succeeds; Enter runs `pinHelper send pinSocket` with the PIN on stdin."
-        },
-        "pinHelper": {
-          "type": "string",
-          "pattern": "^/",
-          "description": "For state pin: the absolute path of the helper that checks the service and carries the PIN."
+          "description": "For state pin: the key service's socket for this card. The card runs its own helper, $HOME/.local/lib/remote-approval/card-pin, as `card-pin fetch pinSocket` for its text, and shows the PIN field only after that succeeds; Enter runs `card-pin send pinSocket` with the PIN on stdin. A payload never names the helper."
         },
         "pinTries": {
           "type": "integer",
@@ -114,8 +109,7 @@
       },
       "then": {
         "required": [
-          "pinSocket",
-          "pinHelper"
+          "pinSocket"
         ]
       }
     },

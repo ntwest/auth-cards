@@ -87,8 +87,15 @@ function pinVariant(change) { const p = JSON.parse(JSON.stringify(pinPayload)); 
 check(!pinVariant(p => { p.pinSocket = "/tmp/x.sock" }).ok, "rejects a PIN socket outside the pin dir")
 check(!pinVariant(p => { p.pinSocket = "/run/user/1000/remote-approval/pin/../x.sock" }).ok, "rejects a PIN socket with ..")
 check(!pinVariant(p => { delete p.pinSocket }).ok, "the pin state needs a socket")
-check(!pinVariant(p => { delete p.pinHelper }).ok, "the pin state needs a helper")
-check(!pinVariant(p => { p.pinHelper = "card-pin" }).ok, "rejects a relative helper")
+const HOME = "/home/user"
+const HELPER = "/home/user/.local/lib/remote-approval/card-pin"
+// forged_helper_never_gets_a_field: any owner process can summon a card, so the program that
+// fetches the text and gets the PIN is never one the payload names.
+check(!pinVariant(p => { p.pinHelper = "/home/user/evil" }).ok, "a payload naming a helper is refused")
+check(!pinVariant(p => { p.pinHelper = HELPER }).ok, "even one naming the real helper")
+eq(m.pinHelper(HOME), HELPER, "the helper comes from HOME")
+eq([m.pinHelper(""), m.pinHelper("relative"), m.pinHelper("/home/../tmp")], ["", "", ""], "no usable HOME, no helper")
+check(m.pinCommand(m.parse(pinPayload).card, "fetch", "") === null, "no helper, no command")
 check(!pinVariant(p => { p.pinTries = -1 }).ok, "rejects negative tries")
 check(!pinVariant(p => { p.pinTries = 1.5 }).ok, "rejects fractional tries")
 check(pinVariant(p => { delete p.pinTries }).ok, "tries are optional")
@@ -98,7 +105,7 @@ const fetchedText = JSON.stringify({title: "Sign in to b‮", subtitle: "from a"
 // pin_state_shows_field_only_after_verified_fetch
 {
   const c = m.parse(pinPayload).card
-  eq(m.pinCommand(c, "fetch"), [pinPayload.pinHelper, "fetch", pinPayload.pinSocket], "fetch runs the helper on the socket")
+  eq(m.pinCommand(c, "fetch", HOME), [HELPER, "fetch", pinPayload.pinSocket], "fetch runs the helper on the socket")
   check(!m.pinField(c), "no field before the fetch")
   check(c.title !== pinPayload.title && c.command === "" && c.rows.length === 0, "the summon's text is not shown")
   let list = m.fetched([c], c.requestKey, "/run/user/1000/remote-approval/pin/other123.sock", 0, fetchedText)
@@ -131,17 +138,23 @@ const fetchedText = JSON.stringify({title: "Sign in to b‮", subtitle: "from a"
   const c = m.fetched([m.parse(pinPayload).card], "p1p2p3p4p5p6", pinPayload.pinSocket, 0, fetchedText)[0]
   const runs = []
   const input = {text: "0000"}
-  check(m.pinSubmit(c, input, (cmd, stdin) => runs.push({cmd, stdin, field: input.text})), "Enter sends")
-  eq(runs, [{cmd: [pinPayload.pinHelper, "send", pinPayload.pinSocket], stdin: "0000\n", field: ""}], "the PIN goes on stdin only, the field already cleared")
+  check(m.pinSubmit(c, input, HOME, (cmd, stdin) => runs.push({cmd, stdin, field: input.text})), "Enter sends")
+  eq(runs, [{cmd: [HELPER, "send", pinPayload.pinSocket], stdin: "0000\n", field: ""}], "the PIN goes on stdin only, the field already cleared")
   eq(input.text, "", "the field is cleared")
   const before = m.parse(pinPayload).card
   const none = {text: "1111"}
-  check(!m.pinSubmit(before, none, () => runs.push("x")) && runs.length === 1, "nothing is sent before the fetch")
-  check(!m.pinSubmit(c, {text: ""}, () => runs.push("x")) && runs.length === 1, "an empty field sends nothing")
+  check(!m.pinSubmit(before, none, HOME, () => runs.push("x")) && runs.length === 1, "nothing is sent before the fetch")
+  check(!m.pinSubmit(c, {text: ""}, HOME, () => runs.push("x")) && runs.length === 1, "an empty field sends nothing")
   const sent = m.withPin([c], c.requestKey, c.pinSocket, "sent")[0]
   check(!m.pinField(sent) && m.stateText(sent, 0) === "Checking the PIN…", "after sending, no field until the service answers")
   eq(m.withPin([c], c.requestKey, "/run/user/1000/remote-approval/pin/zzzzzzzz.sock", "sent")[0], c, "another socket's send changes nothing")
   eq(m.pinWarning(m.withPin([c], c.requestKey, c.pinSocket, "untrusted")[0]), "This card could not be verified", "a send refused as untrusted warns")
+  // A late second fetch must not bring back a field on a one-PIN channel.
+  const late = m.fetched([sent], c.requestKey, c.pinSocket, 0, fetchedText)[0]
+  check(!m.pinField(late) && late.pin === "sent", "a fetch after the PIN was sent changes nothing")
+  eq(m.fetched([m.withPin([c], c.requestKey, c.pinSocket, "untrusted")[0]], c.requestKey, c.pinSocket, 0, fetchedText)[0].pin,
+     "untrusted", "a late fetch does not verify an untrusted card")
+  eq(m.fetched([c], c.requestKey, c.pinSocket, 3, "untrusted")[0].pin, "verified", "a late failed fetch does not undo a verified card")
 }
 
 // escape_cancels_without_sending

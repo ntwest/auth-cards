@@ -11,6 +11,8 @@ var KEY_RE = /^[A-Za-z0-9_-]{8,64}$/
 var REPLY_RE = /^\/run\/user\/[0-9]+\/remote-approval\/cards\/r\.[A-Za-z0-9_-]{8,64}$/
 var PIN_SOCKET_RE = /^\/run\/user\/[0-9]+\/remote-approval\/pin\/[A-Za-z0-9_-]{8,64}\.sock$/
 var UNVERIFIED = "This card could not be verified"
+// The only program a PIN card runs, under the owner's home: remote-approval's installed card-pin.
+var CARD_PIN = "/.local/lib/remote-approval/card-pin"
 
 // Escapes control characters and bidirectional overrides, and caps the length, so a value can
 // neither hide text nor reorder what is shown.
@@ -62,8 +64,8 @@ function parse(p) {
     state: p.state, rows: rows, deadlineUnix: p.deadlineUnix, reply: p.reply}
   if (p.state !== "pin") return {ok: true, card: card}
   if (!isString(p.pinSocket) || !PIN_SOCKET_RE.test(p.pinSocket)) return {ok: false, error: "bad pinSocket"}
-  if (!isString(p.pinHelper) || p.pinHelper.charAt(0) !== "/" || p.pinHelper.indexOf("..") !== -1)
-    return {ok: false, error: "bad pinHelper"}
+  // Any owner process can summon a card: a payload that names a program to run is refused.
+  if (p.pinHelper !== undefined) return {ok: false, error: "bad pinHelper"}
   if (p.pinTries !== undefined && !(Number.isInteger(p.pinTries) && p.pinTries >= 0)) return {ok: false, error: "bad pinTries"}
   // Anyone can summon a card: until the service's own text comes back from the checked socket,
   // the summon's text is not shown.
@@ -71,7 +73,6 @@ function parse(p) {
   card.subtitle = card.command = ""
   card.rows = []
   card.pinSocket = p.pinSocket
-  card.pinHelper = p.pinHelper
   card.pinTries = p.pinTries === undefined ? -1 : p.pinTries
   card.pin = "checking"
   return {ok: true, card: card}
@@ -89,15 +90,24 @@ function cleanRows(rows) {
   return out
 }
 
-// The helper's command line: verb "fetch" or "send". The PIN itself only ever goes on stdin.
-function pinCommand(card, verb) { return [card.pinHelper, verb, card.pinSocket] }
+// The helper under `home` (the shell's HOME), or "" when HOME is unusable.
+function pinHelper(home) {
+  return isString(home) && home.charAt(0) === "/" && home.indexOf("..") === -1 ? home + CARD_PIN : ""
+}
+
+// The helper's command line, verb "fetch" or "send", or null with no helper. The PIN itself only
+// ever goes on stdin.
+function pinCommand(card, verb, home) {
+  var helper = pinHelper(home)
+  return helper ? [helper, verb, card.pinSocket] : null
+}
 
 // The cards after the fetch for (requestKey, socket) ended. Only exit 0 with the service's text
-// verifies the card; anything else leaves it unverified, with no field. A fetch for a socket the
-// card no longer has changes nothing.
+// verifies the card; anything else leaves it unverified, with no field. A fetch changes only a card
+// still checking that socket: a late one never brings back a field once the PIN was sent.
 function fetched(cards, key, socket, exitCode, out) {
   return cards.map(function(c) {
-    if (c.requestKey !== key || c.state !== "pin" || c.pinSocket !== socket) return c
+    if (c.requestKey !== key || c.state !== "pin" || c.pinSocket !== socket || c.pin !== "checking") return c
     var t = null
     try { t = exitCode === 0 ? JSON.parse(out) : null } catch (e) { t = null }
     var rows = t && cleanRows(t.rows)
@@ -120,11 +130,12 @@ function pinField(card) { return !!card && card.state === "pin" && card.pin === 
 function pinWarning(card) { return card && card.state === "pin" && card.pin === "untrusted" ? UNVERIFIED : "" }
 
 // Enter on a PIN card: hands the field to `run(command, stdin)` and clears the field at once.
-function pinSubmit(card, input, run) {
-  if (!pinField(card) || !input.text.length) return false
+function pinSubmit(card, input, home, run) {
+  var command = pinCommand(card, "send", home)
+  if (!pinField(card) || !command || !input.text.length) return false
   var line = input.text + "\n"
   input.text = ""
-  run(pinCommand(card, "send"), line)
+  run(command, line)
   return true
 }
 
@@ -173,6 +184,7 @@ if (typeof module !== "undefined" && module.exports) {
   module.exports.REPLY_ON_EXPIRY = REPLY_ON_EXPIRY
   module.exports.stateText = stateText
   module.exports.pinCommand = pinCommand
+  module.exports.pinHelper = pinHelper
   module.exports.fetched = fetched
   module.exports.pinField = pinField
   module.exports.withPin = withPin

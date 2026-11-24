@@ -1,6 +1,7 @@
 // Preview harness: shows one protocol example on Card.qml with the default theme colours, for
 // screenshots in gui-sandbox. Not installed. Example: AUTH_CARDS_EXAMPLE=<path to json>.
-// A pin example runs AUTH_CARDS_PIN_HELPER (the stub in this folder), never the payload's helper.
+// A pin example runs AUTH_CARDS_PIN_HELPER (the stub in this folder) in place of the plugin's
+// fixed helper; only this harness substitutes it, never a payload.
 import QtQuick
 import Quickshell
 import Quickshell.Io
@@ -22,9 +23,8 @@ ShellRoot {
     }
     readonly property string stub: Quickshell.env("AUTH_CARDS_PIN_HELPER") || ""
     function runPin(verb, line) {
-        var c = Object.assign({}, root.card, {pinHelper: stub})
         var proc = pinComponent.createObject(root, {verb: verb, stdinLine: line})
-        proc.command = CardModel.pinCommand(c, verb)
+        proc.command = [stub, verb, root.card.pinSocket]
         proc.running = true
     }
     Component {
@@ -63,7 +63,8 @@ ShellRoot {
             moreWaiting: Number(Quickshell.env("AUTH_CARDS_MORE") || 0)
             secondsLeft: 17
             accent: "#e6a23c"
-            onSubmitRequested: if (!CardModel.pinSubmit(root.card, input, function(command, line) { root.runPin("send", line) }))
+            // Any HOME will do: the harness runs the stub, not the command built from it.
+            onSubmitRequested: if (!CardModel.pinSubmit(root.card, input, "/preview", function(command, line) { root.runPin("send", line) }))
                 console.log("REPLY APPROVE")
             onCancelRequested: CardModel.pinCancel(input, function() { console.log("REPLY CANCEL") })
             Component.onCompleted: focusInput()

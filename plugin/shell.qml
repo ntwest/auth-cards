@@ -41,12 +41,20 @@ Item {
         if (r.card.state === "pin") runPin(r.card, "fetch", "")
     }
 
-    // Runs the card's PIN helper; `stdinLine` (the PIN, for "send") goes only to its stdin.
+    // The PIN helper is found from the shell's own HOME, never from a payload.
+    readonly property string home: Quickshell.env("HOME") || ""
+
+    // Runs the PIN helper; `stdinLine` (the PIN, for "send") goes only to its stdin. With no
+    // helper the card is unverified.
     function runPin(c, verb, stdinLine) {
-        var proc = pinComponent.createObject(root, {requestKey: c.requestKey, socket: c.pinSocket,
+        var command = CardModel.pinCommand(c, verb, home)
+        var proc = command && pinComponent.createObject(root, {requestKey: c.requestKey, socket: c.pinSocket,
             verb: verb, stdinLine: stdinLine})
-        if (!proc) return
-        proc.command = CardModel.pinCommand(c, verb)
+        if (!proc) {
+            cards = CardModel.withPin(cards, c.requestKey, c.pinSocket, "untrusted")
+            return
+        }
+        proc.command = command
         proc.running = true
     }
 
@@ -62,7 +70,7 @@ Item {
 
     function sendPin() {
         var c = current
-        CardModel.pinSubmit(c, card.input, function(command, line) {
+        CardModel.pinSubmit(c, card.input, home, function(command, line) {
             root.cards = CardModel.withPin(root.cards, c.requestKey, c.pinSocket, "sent")
             root.runPin(c, "send", line)
         })
