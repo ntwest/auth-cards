@@ -52,6 +52,7 @@ AuthCard {
     submitOnEnter: showSubmit
     submitLabel: CardModel.submitLabel(card)
     cancelLabel: "Cancel"
+    icon: CardModel.iconFor(card)
     blinkIcon: cardState === "touch" || cardState === "busy"
     dimIcon: cardState === "queued"
 }

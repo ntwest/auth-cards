@@ -128,6 +128,12 @@ function withPin(cards, key, socket, pin) {
 
 function pinField(card) { return !!card && card.state === "pin" && card.pin === "verified" }
 // The submit button's label: a PIN card's sends the PIN; every other card's approves.
+// The face icon: a lock while a PIN card asks for or checks the PIN, the key otherwise, so the
+// key appears only once a touch is wanted.
+var KEY_ICON = "\uf43d"
+var LOCK_ICON = "\uf023"
+function iconFor(card) { return card && card.state === "pin" ? LOCK_ICON : KEY_ICON }
+
 function submitLabel(card) { return pinField(card) ? "Send PIN" : "Approve" }
 function pinWarning(card) { return card && card.state === "pin" && card.pin === "untrusted" ? UNVERIFIED : "" }
 
@@ -186,6 +192,9 @@ if (typeof module !== "undefined" && module.exports) {
   module.exports.REPLY_ON_EXPIRY = REPLY_ON_EXPIRY
   module.exports.stateText = stateText
   module.exports.submitLabel = submitLabel
+  module.exports.iconFor = iconFor
+  module.exports.KEY_ICON = KEY_ICON
+  module.exports.LOCK_ICON = LOCK_ICON
   module.exports.pinCommand = pinCommand
   module.exports.pinHelper = pinHelper
   module.exports.fetched = fetched

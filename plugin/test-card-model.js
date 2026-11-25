@@ -169,6 +169,15 @@ const fetchedText = JSON.stringify({title: "Sign in to b‮", subtitle: "from a"
   eq([cancelled, input.text], [1, ""], "Escape cancels and clears the field")
 }
 
+// pin_card_shows_a_lock_touch_shows_the_key
+{
+  const c = m.parse(pinPayload).card
+  eq(m.iconFor(c), m.LOCK_ICON, "a PIN card shows the lock while the PIN is typed")
+  eq(m.iconFor(m.withPin([c], c.requestKey, c.pinSocket, "sent")[0]), m.LOCK_ICON, "and while the PIN is checked")
+  eq(m.iconFor(Object.assign({}, c, {state: "touch"})), m.KEY_ICON, "a touch card shows the key")
+  eq(m.iconFor(null), m.KEY_ICON, "no card: the key")
+}
+
 eq(m.REPLY_ON_EXPIRY, "EXPIRED", "a card past its deadline answers EXPIRED, not CANCEL")
 
 console.log(passed + " passed")
