@@ -81,6 +81,30 @@ eq(m.stateText(Object.assign({}, busy.card, {state: "touch"}), 3),
    "Touch your security key to approve · Escape cancels · 3 s", "touch text")
 eq(m.stateText(Object.assign({}, busy.card, {state: "queued"}), 3), "Waiting for its turn", "queued text")
 
+// state_text_names_the_key: a card whose payload names its security key says it in the status line.
+{
+  const touchEx = JSON.parse(fs.readFileSync(path.join(dir, "touch.json"), "utf8"))
+  eq(touchEx.keyName, "ntw-nano-a", "the touch example names its key")
+  const named = m.parse(touchEx)
+  check(named.ok, "a card with a keyName parses")
+  eq(named.card.keyName, "ntw-nano-a", "parse keeps keyName")
+  eq(m.stateText(named.card, 3), "Touch ntw-nano-a to approve · Escape cancels · 3 s", "touch names the key")
+  eq(m.stateText(Object.assign({}, named.card, {state: "waiting"}), 0), "Approve to use ntw-nano-a", "waiting names the key")
+  eq(m.stateText(Object.assign({}, named.card, {state: "queued"}), 0), "Waiting for its turn", "queued is unchanged")
+  eq(m.stateText(Object.assign({}, named.card, {state: "error"}), 0), "This request failed", "error is unchanged")
+  // Without a keyName every wording is the one it always had.
+  const plain = m.parse(good).card
+  check(plain.keyName === undefined || plain.keyName === "", "no keyName, none on the card")
+  eq(m.stateText(Object.assign({}, plain, {state: "touch"}), 3), "Touch your security key to approve · Escape cancels · 3 s", "touch unchanged without a key name")
+  eq(m.stateText(Object.assign({}, plain, {state: "waiting"}), 0), "Approve to use your security key", "waiting unchanged without a key name")
+  function named2(change) { const p = JSON.parse(JSON.stringify(touchEx)); change(p); return m.parse(p) }
+  for (const bad of [5, "", "has space", "a".repeat(33), "semi;colon", "esc\u001b[0m", "bidi\u202e"])
+    check(!named2(p => { p.keyName = bad }).ok, "rejects keyName " + JSON.stringify(bad))
+  check(named2(p => { p.keyName = "a".repeat(32) }).ok, "accepts a 32 character keyName")
+  // The name is cleaned like every other text before it is shown.
+  eq(m.stateText({state: "touch", keyName: "a\u202eb"}, 0), "Touch a\\u202eb to approve · Escape cancels", "the name is cleaned")
+}
+
 // PIN mode: the card's text and its PIN field come only from a fetch the helper verified.
 const pinPayload = JSON.parse(fs.readFileSync(path.join(dir, "pin.json"), "utf8"))
 function pinVariant(change) { const p = JSON.parse(JSON.stringify(pinPayload)); change(p); return m.parse(p) }
@@ -116,6 +140,19 @@ const fetchedText = JSON.stringify({title: "Sign in to b‮", subtitle: "from a"
   eq([list[0].subtitle, list[0].command, list[0].rows[0].value], ["from a", "ssh b", "Wrong PIN, 6 tries left"], "the fetched text")
   eq(m.pinWarning(list[0]), "", "no warning once verified")
   check(m.stateText(list[0], 5).indexOf("7 tries left") !== -1, "the status gives the tries left")
+  // state_text_names_the_key, PIN card: the name comes from the service's fetched text, never from the summon.
+  check(m.parse(pinPayload).card.keyName === undefined, "a PIN summon's own keyName is not trusted")
+  const named = m.fetched([m.parse(pinPayload).card], c.requestKey, c.pinSocket, 0,
+    JSON.stringify(Object.assign(JSON.parse(fetchedText), {keyName: "ntw-nano-a"})))[0]
+  eq(m.stateText(named, 5), "Enter the PIN for ntw-nano-a (7 tries left) · Escape cancels · 5 s", "PIN entry names the key")
+  eq(m.stateText(Object.assign({}, named, {pin: "sent"}), 0), "Checking the PIN for ntw-nano-a…", "PIN sent names the key")
+  eq(m.stateText(Object.assign({}, named, {pin: "checking"}), 0), "Checking this card…", "checking is unchanged")
+  eq(m.stateText(Object.assign({}, named, {pin: "failed"}), 0), "The PIN could not be sent · Escape cancels", "failed is unchanged")
+  eq(m.stateText(list[0], 5), "Enter your security key's PIN (7 tries left) · Escape cancels · 5 s", "PIN entry unchanged without a key name")
+  eq(m.stateText(Object.assign({}, list[0], {pin: "sent"}), 0), "Checking the PIN…", "PIN sent unchanged without a key name")
+  const badName = m.fetched([m.parse(pinPayload).card], c.requestKey, c.pinSocket, 0,
+    JSON.stringify(Object.assign(JSON.parse(fetchedText), {keyName: "bad name"})))[0]
+  eq(badName.pin, "untrusted", "a fetched keyName that breaks the rule leaves the card unverified")
   eq(m.submitLabel(list[0]), "Send PIN", "the PIN card's button sends the PIN")
   eq(m.submitLabel(c), "Approve", "a PIN card with no field yet keeps the usual label")
   eq(m.submitLabel(m.parse(good).card), "Approve", "other cards approve")

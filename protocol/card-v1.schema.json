@@ -98,6 +98,11 @@
           "type": "integer",
           "minimum": 0,
           "description": "For state pin: PIN tries the key has left, when known."
+        },
+        "keyName": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{1,32}$",
+          "description": "The security key the card asks about, by the name its owner gave it. The status line says it (\"Touch ntw-nano-a to approve\"). In state pin the summon's keyName is not shown: the name comes back with the text the helper fetches from the checked socket."
         }
       },
       "if": {

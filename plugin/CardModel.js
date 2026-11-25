@@ -10,6 +10,8 @@ var MAX_TEXT = 512
 var KEY_RE = /^[A-Za-z0-9_-]{8,64}$/
 var REPLY_RE = /^\/run\/user\/[0-9]+\/remote-approval\/cards\/r\.[A-Za-z0-9_-]{8,64}$/
 var PIN_SOCKET_RE = /^\/run\/user\/[0-9]+\/remote-approval\/pin\/[A-Za-z0-9_-]{8,64}\.sock$/
+// A security key's name, as the seat config writes it.
+var KEY_NAME_RE = /^[A-Za-z0-9_-]{1,32}$/
 var UNVERIFIED = "This card could not be verified"
 // The only program a PIN card runs, under the owner's home: remote-approval's installed card-pin.
 var CARD_PIN = "/.local/lib/remote-approval/card-pin"
@@ -54,6 +56,8 @@ function parse(p) {
   if (p.command !== undefined && !isString(p.command)) return {ok: false, error: "bad command"}
   if (p.heldBy !== undefined && !isString(p.heldBy)) return {ok: false, error: "bad heldBy"}
   if (STATES.indexOf(p.state) === -1) return {ok: false, error: "unknown state"}
+  if (p.keyName !== undefined && !(isString(p.keyName) && KEY_NAME_RE.test(p.keyName)))
+    return {ok: false, error: "bad keyName"}
   var rows = cleanRows(p.rows)
   if (!rows) return {ok: false, error: "bad rows"}
   if (typeof p.deadlineUnix !== "number" || !isFinite(p.deadlineUnix)) return {ok: false, error: "bad deadline"}
@@ -62,13 +66,17 @@ function parse(p) {
   var card = {action: "show", requestKey: p.requestKey, title: clean(p.title),
     subtitle: clean(p.subtitle || ""), command: clean(p.command || ""), heldBy: clean(p.heldBy || ""),
     state: p.state, rows: rows, deadlineUnix: p.deadlineUnix, reply: p.reply}
-  if (p.state !== "pin") return {ok: true, card: card}
+  if (p.state !== "pin") {
+    if (p.keyName !== undefined) card.keyName = clean(p.keyName)
+    return {ok: true, card: card}
+  }
   if (!isString(p.pinSocket) || !PIN_SOCKET_RE.test(p.pinSocket)) return {ok: false, error: "bad pinSocket"}
   // Any owner process can summon a card: a payload that names a program to run is refused.
   if (p.pinHelper !== undefined) return {ok: false, error: "bad pinHelper"}
   if (p.pinTries !== undefined && !(Number.isInteger(p.pinTries) && p.pinTries >= 0)) return {ok: false, error: "bad pinTries"}
   // Anyone can summon a card: until the service's own text comes back from the checked socket,
   // the summon's text is not shown.
+  // The key's name is the service's too: it comes back with the text, not from the summon.
   card.title = "Security key PIN"
   card.subtitle = card.command = ""
   card.rows = []
@@ -114,8 +122,11 @@ function fetched(cards, key, socket, exitCode, out) {
     var n = Object.assign({}, c, {pin: "untrusted"})
     if (!rows || !isString(t.title) || (t.subtitle !== undefined && !isString(t.subtitle))
         || (t.command !== undefined && !isString(t.command))) return n
-    return Object.assign(n, {pin: "verified", title: clean(t.title), subtitle: clean(t.subtitle || ""),
+    if (t.keyName !== undefined && !(isString(t.keyName) && KEY_NAME_RE.test(t.keyName))) return n
+    var v = Object.assign(n, {pin: "verified", title: clean(t.title), subtitle: clean(t.subtitle || ""),
       command: clean(t.command || ""), rows: rows})
+    if (t.keyName !== undefined) v.keyName = clean(t.keyName)
+    return v
   })
 }
 
@@ -220,8 +231,9 @@ function shortenMiddle(text, max) {
 function stateText(card, secondsLeft) {
   var left = secondsLeft > 0 ? " \u00b7 " + Math.ceil(secondsLeft) + " s" : ""
   var state = card ? card.state : "waiting"
+  var key = card && card.keyName ? clean(card.keyName) : ""
   if (state === "queued") return "Waiting for its turn"
-  if (state === "touch") return "Touch your security key to approve \u00b7 Escape cancels" + left
+  if (state === "touch") return "Touch " + (key || "your security key") + " to approve \u00b7 Escape cancels" + left
   if (state === "busy") {
     var held = card.heldBy ? "Key held by the cancelled request '" + shortenMiddle(card.heldBy, 48) + "'"
                            : "Key held by a cancelled request"
@@ -229,14 +241,14 @@ function stateText(card, secondsLeft) {
   }
   if (state === "pin") {
     if (card.pin === "checking") return "Checking this card\u2026"
-    if (card.pin === "sent") return "Checking the PIN\u2026"
+    if (card.pin === "sent") return "Checking the PIN" + (key ? " for " + key : "") + "\u2026"
     if (card.pin === "failed") return "The PIN could not be sent \u00b7 Escape cancels"
     if (card.pin !== "verified") return "Escape cancels"
     var tries = card.pinTries >= 0 ? " (" + card.pinTries + (card.pinTries === 1 ? " try" : " tries") + " left)" : ""
-    return "Enter your security key's PIN" + tries + " \u00b7 Escape cancels" + left
+    return (key ? "Enter the PIN for " + key : "Enter your security key's PIN") + tries + " \u00b7 Escape cancels" + left
   }
   if (state === "error") return "This request failed"
   if (state === "cancelled") return "Cancelled"
-  return "Approve to use your security key" + left
+  return "Approve to use " + (key || "your security key") + left
 }
 
