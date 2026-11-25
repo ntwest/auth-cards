@@ -1,6 +1,7 @@
 // An approval card in the frozen cards' layout (AuthCard.qml): the command, who and where, any
 // warning, the status and the key icon on the face; every row under Details.
 import QtQuick
+import qs.Commons as Commons
 import "CardModel.js" as CardModel
 
 AuthCard {
@@ -10,10 +11,21 @@ AuthCard {
     property int moreWaiting: 0
     property real secondsLeft: 0
     readonly property string cardState: card ? card.state : "waiting"
+    // The accent of a card with no look (the host's own).
+    property color baseAccent: Commons.Color.polkit.accent
+    // The card's look picks its accent as its old prompt did, from the theme: an ssh login the
+    // polkit accent's opposite hue ([ssh-askpass] accent overrides), a remote approval
+    // [remote-privilege] accent, each moved aside from the others when they collide or do not read.
+    readonly property var lookAccent: card && card.look ? CardModel.accentFor(card.look, {
+        polkitAccent: Commons.Color.polkit.accent,
+        background: root.background,
+        sshOverride: Commons.Color.pick("ssh-askpass.accent", ""),
+        approvalPreferred: Commons.Color.pick("remote-privilege.accent", "#e6a23c")}) : null
 
     function warnings() {
         if (!card) return ""
         var out = CardModel.pinWarning(card) ? [CardModel.pinWarning(card)] : []
+        if (CardModel.rootWarning(card)) out.push(CardModel.rootWarning(card))
         for (var i = 0; i < card.rows.length; i++)
             if (card.rows[i].kind === "warning") out.push(card.rows[i].label + ": " + card.rows[i].value)
         return out.join("\n")
@@ -29,7 +41,8 @@ AuthCard {
         if (moreWaiting > 0) out.push({text: moreWaiting + " more waiting"})
         return out
     }
-    requestKind: ""
+    accent: lookAccent ? Qt.rgba(lookAccent.r, lookAccent.g, lookAccent.b, lookAccent.a) : baseAccent
+    requestKind: CardModel.requestKindFor(card)
     title: card ? card.title : ""
     subtitle: card ? card.subtitle : ""
     command: card ? card.command : ""

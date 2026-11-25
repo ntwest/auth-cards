@@ -189,7 +189,7 @@ Item {
             card: root.current
             moreWaiting: Math.max(0, root.cards.length - 1)
             secondsLeft: root.current ? root.current.deadlineUnix - root.now : 0
-            accent: root.accent
+            baseAccent: root.accent
             background: root.background
             foreground: root.foreground
             fontFamily: root.fontFamily

@@ -62,7 +62,7 @@ ShellRoot {
             card: root.card
             moreWaiting: Number(Quickshell.env("AUTH_CARDS_MORE") || 0)
             secondsLeft: 17
-            accent: "#e6a23c"
+            baseAccent: "#e6a23c"
             // Any HOME will do: the harness runs the stub, not the command built from it.
             onSubmitRequested: if (!CardModel.pinSubmit(root.card, input, "/preview", function(command, line) { root.runPin("send", line) }))
                 console.log("REPLY APPROVE")

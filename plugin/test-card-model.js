@@ -215,6 +215,89 @@ const fetchedText = JSON.stringify({title: "Sign in to b‮", subtitle: "from a"
   eq(m.iconFor(null), m.KEY_ICON, "no card: the key")
 }
 
+// Looks: a remote request never looks like a local root prompt (the polkit accent).
+{
+  const exs = n => JSON.parse(fs.readFileSync(path.join(dir, n), "utf8"))
+  eq(exs("touch.json").look, "ssh-login", "the touch example is an ssh login")
+  eq(exs("pin.json").look, "ssh-login", "the PIN example is an ssh login")
+  eq(exs("approval.json").look, "remote-approval", "the approval example is a remote approval")
+  const root = exs("pin-root.json")
+  check(root.look === "ssh-login" && root.rootLogin === true, "the root example is a root ssh login")
+  check(m.parse(root).ok, "the root example parses")
+  eq(m.parse(exs("approval.json")).card.look, "remote-approval", "parse keeps look")
+  const nolook = variant(p => { delete p.look })
+  check(nolook.card.look === undefined && nolook.card.rootLogin === undefined, "no look, none on the card")
+  check(variant(p => { delete p.look }).ok, "look is optional")
+  for (const bad of ["polkit", "", 5, null, "SSH-LOGIN"])
+    check(!variant(p => { p.look = bad }).ok, "rejects look " + JSON.stringify(bad))
+  for (const bad of ["true", 1, null])
+    check(!variant(p => { p.rootLogin = bad }).ok, "rejects rootLogin " + JSON.stringify(bad))
+  eq(variant(p => { p.look = "ssh-login"; p.rootLogin = true }).card.rootLogin, true, "parse keeps rootLogin")
+  eq(variant(p => { p.rootLogin = false }).card.rootLogin, false, "parse keeps rootLogin false")
+  // A PIN card keeps its look through the fetch.
+  const pc = m.parse(exs("pin-root.json")).card
+  const fetchedRoot = m.fetched([pc], pc.requestKey, pc.pinSocket, 0, fetchedText)[0]
+  check(fetchedRoot.look === "ssh-login" && fetchedRoot.rootLogin === true, "a fetch keeps look and rootLogin")
+
+  eq(m.requestKindFor({look: "ssh-login"}), "SSH", "an ssh login card is kind SSH")
+  eq([m.requestKindFor({look: "remote-approval"}), m.requestKindFor({}), m.requestKindFor(null)], ["", "", ""],
+     "other cards have no kind")
+  eq(m.rootWarning({look: "ssh-login", rootLogin: true}), "!! SSH ROOT ACCESS REQUESTED !!", "the root warning text")
+  eq([m.rootWarning({look: "ssh-login"}), m.rootWarning({rootLogin: false}), m.rootWarning(null)], ["", "", ""],
+     "no warning without rootLogin")
+}
+
+// Accent selection, ported from ntw.ssh-askpass and ntw.privilege-seat. Colours are {r,g,b,a}, 0..1.
+{
+  const hex = c => m.toHex(c)
+  const rgb = h => m.parseColor(h)
+  eq(rgb("#e68e0d"), {r: 0xe6 / 255, g: 0x8e / 255, b: 0x0d / 255, a: 1}, "parseColor reads #rrggbb")
+  eq(rgb("#80ff0000").a, 0x80 / 255, "parseColor reads #aarrggbb as Qt does")
+  check(rgb("nonsense") === null && rgb("") === null && rgb(undefined) === null, "parseColor refuses what it cannot read")
+  eq(hex({r: 1, g: 0, b: 0.5, a: 1}), "#ff0080", "toHex")
+
+  const dark = rgb("#1e1e2e")
+  const orange = rgb("#e68e0d")
+  const theme = over => Object.assign({polkitAccent: orange, background: dark, sshOverride: "", approvalPreferred: rgb("#e6a23c")}, over)
+
+  // The owner's theme: polkit orange on a dark background. SSH is blue, approval purple.
+  const ssh = m.sshAccent(theme())
+  check(ssh.b > ssh.r && ssh.b > ssh.g, "ssh on the orange theme is blue: " + hex(ssh))
+  check(m.contrast(ssh, dark) >= 3 && m.colorDistance(ssh, orange) >= 0.28, "and readable and apart from the polkit accent")
+  eq(m.approvalAccent(theme()), {r: 0.67, g: 0.40, b: 0.81, a: 1}, "approval on the orange theme is purple")
+  eq(m.accentFor("ssh-login", theme()), ssh, "accentFor ssh-login")
+  eq(m.accentFor("remote-approval", theme()), m.approvalAccent(theme()), "accentFor remote-approval")
+  check(m.accentFor("", theme()) === null && m.accentFor(undefined, theme()) === null, "no look: no accent chosen")
+
+  // Opposite hue, lightness held in 0.58..0.72, saturation at most 0.85.
+  const hsl = m.toHsl(m.preferredSshAccent(theme()))
+  check(Math.abs(hsl.h - ((m.toHsl(orange).h + 0.5) % 1)) < 0.002, "preferred ssh accent is the opposite hue")
+  check(hsl.l >= 0.579 && hsl.l <= 0.721 && hsl.s <= 0.851, "within the lightness and saturation bounds")
+  // A grey theme gets the fixed blue, and an override wins over the derived hue.
+  eq(hex(m.sshAccent(theme({polkitAccent: rgb("#888888")}))), "#3fa7d6", "grey themes use #3fa7d6")
+  eq(hex(m.sshAccent(theme({sshOverride: rgb("#2ecc71")}))), "#2ecc71", "[ssh-askpass] accent wins when readable")
+  // A low-contrast override falls through to the first choice that reads and stays apart.
+  eq(hex(m.sshAccent(theme({sshOverride: rgb("#222233")}))), "#40a6d6", "an unreadable override selects the next choice")
+  // An override equal to the polkit accent collides and is replaced.
+  check(hex(m.sshAccent(theme({sshOverride: orange}))) !== hex(orange), "an override colliding with polkit is replaced")
+  // The approval accent: its own setting is used when it reads and differs from both.
+  eq(hex(m.approvalAccent(theme({approvalPreferred: rgb("#2ecc71"), polkitAccent: orange}))), "#2ecc71", "[remote-privilege] accent wins when it differs")
+  // selectAccent: nothing passes -> the best score, never undefined.
+  const best = m.selectAccent(rgb("#000000"), [rgb("#000000")], rgb("#000000"))
+  check(best && typeof best.r === "number", "selectAccent always returns a colour")
+  // A translucent preferred colour is not used.
+  check(hex(m.selectAccent({r: 0.2, g: 0.8, b: 0.2, a: 0.5}, [], dark)) !== "#33cc33", "a see-through preferred accent is skipped")
+}
+
+// clean escapes zero-width and format characters and C1 controls too, so nothing is hidden.
+eq(m.clean("a\u200bb"), "a\\u200bb", "clean escapes a zero-width space")
+eq(m.clean("a\u200cb\u200dc\u200eb\u200f"), "a\\u200cb\\u200dc\\u200eb\\u200f", "clean escapes U+200C to U+200F")
+eq(m.clean("\u2060\u2061\u2062\u2063\u2064\u2065\u2066\u2069"), "\\u2060\\u2061\\u2062\\u2063\\u2064\\u2065\\u2066\\u2069", "clean escapes U+2060 to U+2069")
+eq(m.clean("a\ufeffb"), "a\\ufeffb", "clean escapes the byte order mark")
+eq(m.clean("a\u061cb"), "a\\u61cb", "clean escapes the Arabic letter mark")
+eq(m.clean("a\u0080b\u009fc\u0085"), "a\\x80b\\x9fc\\x85", "clean escapes C1 controls as \\xNN")
+eq(m.clean("caf\u00e9 \u00a0 \u00ad \u00a1"), "caf\u00e9 \u00a0 \u00ad \u00a1", "clean keeps U+00A0 and other printable characters")
+
 eq(m.REPLY_ON_EXPIRY, "EXPIRED", "a card past its deadline answers EXPIRED, not CANCEL")
 
 console.log(passed + " passed")

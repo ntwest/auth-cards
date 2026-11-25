@@ -43,6 +43,10 @@ for ex in "$here"/protocol/examples/*.json; do
     UNTRUSTED=1 shot "$ex" "$out/pin-untrusted.png" 0 Escape
     continue
   fi
+  if [[ $name == pin-root ]]; then
+    PIN="0 0 0 0" shot "$ex" "$out/pin-root.png" 0 Return
+    continue
+  fi
   key=""
   [[ $name == approval ]] && key=Return
   [[ $name == queued ]] && key=Escape
