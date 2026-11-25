@@ -1,0 +1,42 @@
+[growth]
+mode = "observe"
+dup_min_lines = 8
+source = ["**/*.js", "**/*.qml", "**/*.sh"]
+tests = ["tests/**", "**/tests/**", "**/test_*.py", "**/*_test.py", "**/*.test.*", "**/*.spec.*", "plugin/test-*.js"]
+generated = []
+vendor = []
+
+[hygiene]
+require_files = ["AGENTS.md"]
+pytest_timeout = true
+max_unpushed_commits = 30
+
+[[module]]
+name = "tests"
+paths = ["tests/**", "**/tests/**", "**/test_*.py", "**/*_test.py", "**/*.test.*", "**/*.spec.*", "plugin/test-*.js"]
+budget_lines = 367
+reason = "Set 2026-11-25 before the first commit: current size plus 15% after the model test was counted here. Owner to review."
+
+[[module]]
+name = "plugin"
+paths = ["plugin/**"]
+budget_lines = 1366
+reason = "Set 2026-11-25 before the first commit: current size plus 15% after QML joined the source set. Owner to review."
+owns = ""
+capabilities = []
+consumers = []
+
+[[module]]
+name = "tools"
+paths = ["tools/**"]
+budget_lines = 152
+reason = "Set 2026-11-25 before the first commit: current size plus 15% after preview QML joined the source set. Owner to review."
+owns = ""
+capabilities = []
+consumers = []
+
+[[module]]
+name = "unassigned"
+paths = []
+budget_lines = 0
+reason = "Set by sprawl init 2026-11-25: current size plus 15%. Owner to review."
