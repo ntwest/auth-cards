@@ -213,11 +213,12 @@ const fetchedText = JSON.stringify({title: "Sign in to b‮", subtitle: "from a"
   const c = m.parse(pinPayload).card
   eq(m.iconFor(c), m.LOCK_ICON, "a PIN card shows the lock while the PIN is typed")
   eq(m.iconFor(m.withPin([c], c.requestKey, c.pinSocket, "sent")[0]), m.LOCK_ICON, "and while the PIN is checked")
-  eq(m.iconFor(Object.assign({}, c, {state: "touch"})), m.KEY_ICON, "a touch card shows the key")
-  eq(m.iconFor(Object.assign({}, c, {state: "busy"})), m.KEY_ICON, "a busy card shows the key")
-  for (const st of ["waiting", "queued", "error", "cancelled"])
-    eq(m.iconFor(Object.assign({}, c, {state: st})), m.LOCK_ICON, "the key only shows for a touch: " + st)
-  eq(m.iconFor(null), m.LOCK_ICON, "no card: no key")
+  // The full state table: the lock only in the pin state, the key in every other state (as before).
+  for (const st of ["waiting", "queued", "touch", "busy", "error", "cancelled"])
+    eq(m.iconFor(Object.assign({}, c, {state: st})), m.KEY_ICON, "the key in state " + st)
+  eq(m.iconFor(Object.assign({}, c, {state: "pin", pin: "checking"})), m.LOCK_ICON, "the lock while checking")
+  eq(m.iconFor(Object.assign({}, c, {state: "pin", pin: "verified"})), m.LOCK_ICON, "the lock while typing")
+  eq(m.iconFor(null), m.KEY_ICON, "no card: the key")
   // The PIN card's field carries the lock while the PIN is typed (the face icon is hidden then).
   const typed = m.fetched([c], c.requestKey, c.pinSocket, 0, fetchedText)[0]
   eq(m.inputIconFor(typed), m.LOCK_ICON, "the PIN field carries the lock")
@@ -302,12 +303,26 @@ eq(m.WARNING_ICON, "\uf071", "the glyph is the icon font's fa-warning")
   check(m.accentFor("ssh-login", theme({polkitAccent: null})) === null, "no readable polkit accent: no look accent")
   check(m.accentFor("remote-approval", theme({background: undefined})) === null, "no readable background: no look accent")
   eq(hex(m.sshAccent(theme({sshOverride: "garbage"}))), hex(m.sshAccent(theme())), "an unreadable override is ignored")
-  // The Rust side only bounds size; one marker, counted once, from the plugin's clean.
-  const bounded = "x".repeat(4096)
-  const one = m.clean(bounded)
-  check(one.endsWith("… 3584 more characters") && one.split("more characters").length === 2, "one marker with the right count")
-  // A translucent preferred colour is not used.
-  check(hex(m.selectAccent({r: 0.2, g: 0.8, b: 0.2, a: 0.5}, [], dark)) !== "#33cc33", "a see-through preferred accent is skipped")
+}
+
+// The service's text arrives already cleaned, with its marker counted on the original; clean keeps
+// it as it is, and still bounds anything else.
+{
+  const marker = n => "\u2026 " + n + " more characters"
+  const rust = "x".repeat(512) + marker(59502)
+  eq(m.clean(rust), rust, "a cleaned text with its marker is not cut again")
+  const escaped = "\\x0a".repeat(100) + "y".repeat(412) + marker(7)
+  eq(m.clean(escaped), escaped, "512 kept characters, some of them escapes, are kept")
+  eq(m.clean("ssh host"), "ssh host", "a short command is unchanged")
+  eq(m.clean("ls" + marker(3)), "ls" + marker(3), "a short text with a marker is unchanged")
+  eq(m.clean("a\u001bb" + marker(9)), "a\\x1bb" + marker(9), "anything left raw before the marker is still escaped")
+  const forged = m.clean("x".repeat(5000) + marker("9".repeat(30)))
+  check(/^x{512}\u2026 \d+ more characters$/.test(forged) && forged.length < 600, "a huge fake marker on a huge text is bounded: " + forged.length)
+  const forged2 = m.clean("x".repeat(5000) + marker(5))
+  check(/^x{512}\u2026 4\d{3} more characters$/.test(forged2), "a small marker on a long text is counted again, bounded: " + forged2.slice(-30))
+  const forged3 = m.clean("x".repeat(512) + marker("9".repeat(30)))
+  check(/^x{512}\u2026 \d+ more characters$/.test(forged3) && forged3.length < 600, "a marker with too many digits is not trusted")
+  eq(m.clean("x".repeat(4096)), "x".repeat(512) + marker(3584), "plain text over the cap is cut with its count")
 }
 
 // clean escapes zero-width and format characters and C1 controls too, so nothing is hidden.

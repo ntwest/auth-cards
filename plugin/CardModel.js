@@ -12,6 +12,8 @@ var ROOT_WARNING = WARNING_ICON + " SSH ROOT ACCESS REQUESTED"
 var REPLY_ON_EXPIRY = "EXPIRED"
 var MAX_ROWS = 16
 var MAX_TEXT = 512
+// What clean adds after a cut: "… N more characters", N up to 12 digits.
+var MARKED_RE = /^([\s\S]*)\u2026 ([0-9]{1,12}) more characters$/
 var KEY_RE = /^[A-Za-z0-9_-]{8,64}$/
 var REPLY_RE = /^\/run\/user\/[0-9]+\/remote-approval\/cards\/r\.[A-Za-z0-9_-]{8,64}$/
 var PIN_SOCKET_RE = /^\/run\/user\/[0-9]+\/remote-approval\/pin\/[A-Za-z0-9_-]{8,64}\.sock$/
@@ -25,10 +27,25 @@ var CARD_PIN = "/.local/lib/remote-approval/card-pin"
 // neither hide text nor reorder what is shown.
 function clean(text) {
   var s = String(text)
+  // Text a cleaner already cut: at most MAX_TEXT kept characters, then a well-formed marker. It
+  // is kept whole, so the count in it stays the one counted on the original. A marker with too
+  // many digits, or a longer text, is cut as any other text.
+  var cut = MARKED_RE.exec(s)
+  if (cut) {
+    var kept = cut[1].match(/\\x[0-9a-f]{2}|\\u[0-9a-f]{4}|[\s\S]/gu) || []
+    if (kept.length <= MAX_TEXT) return escapeChars(Array.from(cut[1]), Infinity).text + "\u2026 " + Number(cut[2]) + " more characters"
+  }
+  var chars = Array.from(s)
+  var r = escapeChars(chars, MAX_TEXT)
+  var rest = chars.length - r.shown
+  return rest > 0 ? r.text + "\u2026 " + rest + " more characters" : r.text
+}
+
+// The first `limit` characters escaped: the text and how many characters it took.
+function escapeChars(chars, limit) {
   var out = ""
   var shown = 0
-  var chars = Array.from(s)
-  for (var i = 0; i < chars.length && shown < MAX_TEXT; i++) {
+  for (var i = 0; i < chars.length && shown < limit; i++) {
     var c = chars[i]
     var code = c.codePointAt(0)
     if (code < 0x20 || (code >= 0x7f && code <= 0x9f)) {
@@ -41,9 +58,7 @@ function clean(text) {
     }
     shown++
   }
-  var rest = chars.length - shown
-  if (rest > 0) out += "… " + rest + " more characters"
-  return out
+  return {text: out, shown: shown}
 }
 
 function isString(v) { return typeof v === "string" }
@@ -258,11 +273,11 @@ function accentFor(look, theme) {
 
 function pinField(card) { return !!card && card.state === "pin" && card.pin === "verified" }
 // The submit button's label: a PIN card's sends the PIN; every other card's approves.
-// The face icon: the key only while a touch is wanted (touch, or busy), a lock otherwise, so a
-// PIN card never shows the key.
+// The face icon: a lock only in the pin state (while the PIN is typed or checked), the key in
+// every other state.
 var KEY_ICON = "\uf43d"
 var LOCK_ICON = "\uf023"
-function iconFor(card) { return card && (card.state === "touch" || card.state === "busy") ? KEY_ICON : LOCK_ICON }
+function iconFor(card) { return card && card.state === "pin" ? LOCK_ICON : KEY_ICON }
 // The lock inside a PIN card's field, so the PIN is typed under a lock (the face icon is hidden
 // while the field shows).
 function inputIconFor(card) { return card && card.state === "pin" ? LOCK_ICON : "" }
