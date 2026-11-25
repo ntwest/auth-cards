@@ -1,0 +1,17 @@
+' person | Owner | | Person |
+' authCards | auth-cards | Quickshell panel plugin | System |
+' cardClient | card-client | Rust crate in remote-approval | System_Ext |
+' cardPin | card-pin | program in remote-approval | System_Ext |
+' plugin | plugin | Quickshell | Container | UI
+' shell | shell.qml | Quickshell QML | Component | UI
+' cardModel | CardModel.js | JavaScript | Component |
+' card | Card.qml | QML | Component | UI
+
+!$personLabel = "Owner"
+!$authCardsLabel = "auth-cards"
+!$cardClientLabel = "card-client"
+!$cardPinLabel = "card-pin"
+!$pluginLabel = "plugin"
+!$shellLabel = "shell.qml"
+!$cardModelLabel = "CardModel.js"
+!$cardLabel = "Card.qml"

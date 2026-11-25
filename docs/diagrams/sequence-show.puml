@@ -1,0 +1,49 @@
+@startuml
+!include <C4/C4_Sequence>
+!include names.puml
+
+System_Ext(cardClient, $cardClientLabel, "remote-approval")
+Component(shell, $shellLabel, "Quickshell QML", "UI")
+Component(cardModel, $cardModelLabel, "JavaScript", "card-v1")
+Component(card, $cardLabel, "QML", "UI")
+Person(person, $personLabel, "At the seat")
+
+cardClient -> shell : show JSON
+shell -> cardModel : parse
+alt not JSON, or parse refuses
+  cardModel --> shell : not ok
+  note right of shell : No reply is written.
+else card accepted
+  cardModel --> shell : card
+  shell -> cardModel : upsert
+  shell -> card : show the front card
+  opt panel is visible and this card is not yet announced
+    shell --> cardClient : SHOWN
+  end
+  loop every 500 ms while a card is open
+    shell -> cardModel : sweep(now)
+  end
+  alt Enter, and the state is waiting
+    person -> card : Enter
+    card -> shell : submit
+    shell --> cardClient : APPROVE
+    note right of shell : The card stays. The caller moves it on.
+  else Escape
+    person -> card : Escape
+    card -> shell : cancel
+    shell --> cardClient : CANCEL
+    note right of shell : The front card leaves. The next card gets SHOWN.
+  else now is at or past deadlineUnix, any state
+    shell --> cardClient : EXPIRED
+    note right of shell : That card leaves. EXPIRED is not CANCEL.
+  else the shell hides the plugin
+    shell --> cardClient : CLOSED
+    note right of shell : One CLOSED line for every open card.
+  end
+end
+opt caller withdraws one card
+  cardClient -> shell : close JSON for one requestKey
+  shell -> cardModel : upsert removes that key
+  note right of shell : No FIFO reply for this close.
+end
+@enduml

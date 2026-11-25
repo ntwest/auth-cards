@@ -1,0 +1,25 @@
+@startuml
+!include <C4/C4_Component>
+!include names.puml
+
+Person(person, $personLabel, "At the seat")
+System_Ext(cardClient, $cardClientLabel, "crate card-client in remote-approval")
+System_Ext(cardPin, $cardPinLabel, "program card-pin in remote-approval")
+
+Container_Boundary(plugin, $pluginLabel, $link="context.svg") {
+  Component(shell, $shellLabel, "Quickshell QML", "Opens a payload, writes the reply FIFO, runs card-pin")
+  Component(cardModel, $cardModelLabel, "JavaScript", "Parses card-v1, cleans text, decides the PIN state")
+  Component(card, $cardLabel, "QML", "Draws the card. Enter submits waiting or a PIN. Escape cancels.")
+}
+
+Rel(cardClient, shell, "Summons", "card-v1 JSON to open()")
+Rel(shell, cardModel, "Parses and updates the open list")
+Rel(shell, card, "Shows the front card")
+Rel(person, card, "Reads the card", "Enter or Escape")
+Rel(card, shell, "Submit or cancel")
+Rel(shell, cardClient, "Replies", "one FIFO line")
+Rel(shell, cardPin, "fetch or send", "argv, PIN on stdin")
+Rel(cardPin, shell, "Exit status and fetched text")
+
+SHOW_LEGEND()
+@enduml

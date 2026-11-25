@@ -1,0 +1,53 @@
+@startuml
+!include <C4/C4_Sequence>
+!include names.puml
+
+System_Ext(cardClient, $cardClientLabel, "remote-approval")
+Component(shell, $shellLabel, "Quickshell QML", "UI")
+Component(cardModel, $cardModelLabel, "JavaScript", "card-v1")
+Component(card, $cardLabel, "QML", "UI")
+System_Ext(cardPin, $cardPinLabel, "remote-approval")
+Person(person, $personLabel, "At the seat")
+
+cardClient -> shell : show JSON, state pin
+shell -> cardModel : parse
+cardModel --> shell : title "Security key PIN", pin checking\nsummon text and keyName dropped
+alt $HOME/.local/lib/remote-approval/card-pin is missing
+  shell -> cardModel : withPin untrusted
+  cardModel --> card : warning, no PIN field
+else helper exists
+  shell -> cardPin : card-pin fetch pinSocket
+  alt exit 0 and the text passes the checks
+    cardPin --> shell : JSON title, rows, optional keyName
+    shell -> cardModel : fetched verified
+    cardModel --> card : service text and the PIN field
+    person -> card : digits, then Enter
+    card -> shell : submit
+    shell -> cardModel : withPin sent, field cleared
+    shell -> cardPin : card-pin send pinSocket\nPIN on stdin only
+    alt exit 0
+      cardPin --> shell : stays sent until a new summon
+    else exit 3
+      cardPin --> shell : untrusted
+      shell -> cardModel : withPin untrusted
+    else any other exit
+      cardPin --> shell : failed
+      shell -> cardModel : withPin failed
+    end
+  else exit is not 0, or the text fails the checks
+    cardPin --> shell : no usable text
+    shell -> cardModel : fetched untrusted
+    cardModel --> card : warning, no PIN field
+  end
+end
+opt Escape while the card is up
+  person -> card : Escape
+  card -> shell : cancel
+  note right of shell : The field is cleared. The PIN is not sent.
+  shell --> cardClient : CANCEL
+end
+opt same requestKey, new pinSocket
+  cardClient -> shell : show JSON again
+  note right of shell : The field empties and fetch runs again.
+end
+@enduml

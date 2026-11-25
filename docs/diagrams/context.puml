@@ -1,0 +1,16 @@
+@startuml
+!include <C4/C4_Context>
+!include names.puml
+
+Person(person, $personLabel, "Approves or cancels at the seat")
+System(authCards, $authCardsLabel, "Panel plugin and the card-v1 protocol", $link="component-plugin.svg")
+System_Ext(cardClient, $cardClientLabel, "crate card-client in remote-approval")
+System_Ext(cardPin, $cardPinLabel, "program card-pin in remote-approval")
+
+Rel(person, authCards, "Answers the front card", "Enter on waiting or PIN; Escape always")
+Rel(cardClient, authCards, "Summons a card", "card-v1 JSON")
+Rel(authCards, cardClient, "Replies once per outcome", "one line on the caller's FIFO")
+Rel(authCards, cardPin, "Fetches card text and sends a PIN", "argv and stdin")
+
+SHOW_LEGEND()
+@enduml
