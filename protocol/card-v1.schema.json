@@ -113,7 +113,7 @@
         },
         "rootLogin": {
           "type": "boolean",
-          "description": "An ssh login whose user is root: the card carries the warning \"!! SSH ROOT ACCESS REQUESTED !!\"."
+          "description": "An ssh login whose user is root: the card carries a solid red box (#b91c1c, white text) reading \"SSH ROOT ACCESS REQUESTED\" after the icon font's warning glyph (U+F071), on every theme. Only an ssh-login card shows it."
         }
       },
       "if": {

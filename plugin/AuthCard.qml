@@ -21,6 +21,12 @@ FocusScope {
     property string status: ""
     property bool iconOnly: false
     property string warning: ""
+    // A solid alert box under the command: white on #b91c1c on every theme (no setting), the full width of the content.
+    property string alertText: ""
+    readonly property color alertColor: "#b91c1c"
+    readonly property color alertTextColor: "#ffffff"
+    // A glyph at the left of the input field, such as the PIN card's lock.
+    property string inputIcon: ""
     property var detailRows: []
     property var requestingProcess: null
     property string processUnavailableText: "Requesting process: Unavailable"
@@ -213,6 +219,7 @@ FocusScope {
                 wrapMode: Text.WrapAtWordBoundaryOrAnywhere
             }
             Rectangle {
+                id: commandBox
                 width: parent.width
                 height: Math.min(Commons.Style.space(180), commandText.implicitHeight + Commons.Style.space(20))
                 visible: root.command.length > 0
@@ -253,6 +260,28 @@ FocusScope {
                         wrapMode: Text.WrapAnywhere
                         Accessible.name: text
                     }
+                }
+            }
+            Rectangle {
+                width: parent.width
+                height: alertLabel.implicitHeight + root.padding
+                visible: root.alertText.length > 0
+                color: root.alertColor
+                radius: commandBox.radius
+                Text {
+                    id: alertLabel
+                    anchors.fill: parent
+                    anchors.margins: root.padding / 2
+                    horizontalAlignment: Text.AlignHCenter
+                    verticalAlignment: Text.AlignVCenter
+                    text: root.alertText
+                    textFormat: Text.PlainText
+                    color: root.alertTextColor
+                    font.family: root.fontFamily
+                    font.pixelSize: commandText.font.pixelSize
+                    font.bold: true
+                    wrapMode: Text.WrapAtWordBoundaryOrAnywhere
+                    Accessible.name: text
                 }
             }
             Flickable {
@@ -340,11 +369,25 @@ FocusScope {
                     border.color: root.cardBorder
                     border.width: 1
                     radius: Commons.Style.cornerRadius
+                    Text {
+                        id: inputGlyph
+                        anchors.left: parent.left
+                        anchors.leftMargin: credentialInput.anchors.margins
+                        anchors.verticalCenter: parent.verticalCenter
+                        visible: root.inputIcon.length > 0
+                        text: root.inputIcon
+                        textFormat: Text.PlainText
+                        color: root.accent
+                        font.family: root.fontFamily
+                        font.pixelSize: credentialInput.font.pixelSize
+                        Accessible.ignored: true
+                    }
                     TextInput {
                         id: credentialInput
                         objectName: "credentialInput"
                         anchors.fill: parent
                         anchors.margins: Commons.Style.space(10)
+                        anchors.leftMargin: anchors.margins + (inputGlyph.visible ? inputGlyph.width + anchors.margins : 0)
                         verticalAlignment: TextInput.AlignVCenter
                         clip: true
                         color: root.foreground

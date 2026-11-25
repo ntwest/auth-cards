@@ -88,7 +88,9 @@ eq(m.stateText(Object.assign({}, busy.card, {state: "queued"}), 3), "Waiting for
   const named = m.parse(touchEx)
   check(named.ok, "a card with a keyName parses")
   eq(named.card.keyName, "ntw-nano-a", "parse keeps keyName")
-  eq(m.stateText(named.card, 3), "Touch ntw-nano-a to approve · Escape cancels · 3 s", "touch names the key")
+  eq(m.stateText(named.card, 3), "Touch ntw-nano-a to log in · Escape cancels · 3 s", "an ssh login touch says to log in and names the key")
+  eq(m.stateText(Object.assign({}, named.card, {look: "remote-approval"}), 3), "Touch ntw-nano-a to approve · Escape cancels · 3 s", "an approval touch says to approve")
+  eq(m.stateText(Object.assign({}, named.card, {state: "busy", heldBy: "x"}), 0).split("\n")[1], "Touch to release it (it will not run), then touch again to log in · Escape cancels", "a busy ssh login says to log in")
   eq(m.stateText(Object.assign({}, named.card, {state: "waiting"}), 0), "Approve to use ntw-nano-a", "waiting names the key")
   eq(m.stateText(Object.assign({}, named.card, {state: "queued"}), 0), "Waiting for its turn", "queued is unchanged")
   eq(m.stateText(Object.assign({}, named.card, {state: "error"}), 0), "This request failed", "error is unchanged")
@@ -212,13 +214,21 @@ const fetchedText = JSON.stringify({title: "Sign in to b‮", subtitle: "from a"
   eq(m.iconFor(c), m.LOCK_ICON, "a PIN card shows the lock while the PIN is typed")
   eq(m.iconFor(m.withPin([c], c.requestKey, c.pinSocket, "sent")[0]), m.LOCK_ICON, "and while the PIN is checked")
   eq(m.iconFor(Object.assign({}, c, {state: "touch"})), m.KEY_ICON, "a touch card shows the key")
-  eq(m.iconFor(null), m.KEY_ICON, "no card: the key")
+  eq(m.iconFor(Object.assign({}, c, {state: "busy"})), m.KEY_ICON, "a busy card shows the key")
+  for (const st of ["waiting", "queued", "error", "cancelled"])
+    eq(m.iconFor(Object.assign({}, c, {state: st})), m.LOCK_ICON, "the key only shows for a touch: " + st)
+  eq(m.iconFor(null), m.LOCK_ICON, "no card: no key")
+  // The PIN card's field carries the lock while the PIN is typed (the face icon is hidden then).
+  const typed = m.fetched([c], c.requestKey, c.pinSocket, 0, fetchedText)[0]
+  eq(m.inputIconFor(typed), m.LOCK_ICON, "the PIN field carries the lock")
+  eq([m.inputIconFor(Object.assign({}, typed, {state: "waiting"})), m.inputIconFor(null)], ["", ""], "other cards' fields carry none")
 }
 
 // Looks: a remote request never looks like a local root prompt (the polkit accent).
 {
   const exs = n => JSON.parse(fs.readFileSync(path.join(dir, n), "utf8"))
   eq(exs("touch.json").look, "ssh-login", "the touch example is an ssh login")
+  check(/^Log in to /.test(exs("touch.json").title) && /^ssh /.test(exs("touch.json").command), "and reads as a login, not an approval")
   eq(exs("pin.json").look, "ssh-login", "the PIN example is an ssh login")
   eq(exs("approval.json").look, "remote-approval", "the approval example is a remote approval")
   const root = exs("pin-root.json")
@@ -242,7 +252,10 @@ const fetchedText = JSON.stringify({title: "Sign in to b‮", subtitle: "from a"
   eq(m.requestKindFor({look: "ssh-login"}), "SSH", "an ssh login card is kind SSH")
   eq([m.requestKindFor({look: "remote-approval"}), m.requestKindFor({}), m.requestKindFor(null)], ["", "", ""],
      "other cards have no kind")
-  eq(m.rootWarning({look: "ssh-login", rootLogin: true}), "!! SSH ROOT ACCESS REQUESTED !!", "the root warning text")
+  eq(m.rootWarning({look: "ssh-login", rootLogin: true}), "\uf071 SSH ROOT ACCESS REQUESTED", "the root warning: the warning glyph, then the text")
+eq(m.WARNING_ICON, "\uf071", "the glyph is the icon font's fa-warning")
+  eq([m.rootWarning({look: "remote-approval", rootLogin: true}), m.rootWarning({rootLogin: true})], ["", ""],
+     "an approval card, or one with no look, never shows the root box")
   eq([m.rootWarning({look: "ssh-login"}), m.rootWarning({rootLogin: false}), m.rootWarning(null)], ["", "", ""],
      "no warning without rootLogin")
 }
@@ -285,6 +298,14 @@ const fetchedText = JSON.stringify({title: "Sign in to b‮", subtitle: "from a"
   // selectAccent: nothing passes -> the best score, never undefined.
   const best = m.selectAccent(rgb("#000000"), [rgb("#000000")], rgb("#000000"))
   check(best && typeof best.r === "number", "selectAccent always returns a colour")
+  // A polkit accent or background that cannot be read picks nothing (the card keeps its own accent), and never throws.
+  check(m.accentFor("ssh-login", theme({polkitAccent: null})) === null, "no readable polkit accent: no look accent")
+  check(m.accentFor("remote-approval", theme({background: undefined})) === null, "no readable background: no look accent")
+  eq(hex(m.sshAccent(theme({sshOverride: "garbage"}))), hex(m.sshAccent(theme())), "an unreadable override is ignored")
+  // The Rust side only bounds size; one marker, counted once, from the plugin's clean.
+  const bounded = "x".repeat(4096)
+  const one = m.clean(bounded)
+  check(one.endsWith("… 3584 more characters") && one.split("more characters").length === 2, "one marker with the right count")
   // A translucent preferred colour is not used.
   check(hex(m.selectAccent({r: 0.2, g: 0.8, b: 0.2, a: 0.5}, [], dark)) !== "#33cc33", "a see-through preferred accent is skipped")
 }
@@ -294,7 +315,7 @@ eq(m.clean("a\u200bb"), "a\\u200bb", "clean escapes a zero-width space")
 eq(m.clean("a\u200cb\u200dc\u200eb\u200f"), "a\\u200cb\\u200dc\\u200eb\\u200f", "clean escapes U+200C to U+200F")
 eq(m.clean("\u2060\u2061\u2062\u2063\u2064\u2065\u2066\u2069"), "\\u2060\\u2061\\u2062\\u2063\\u2064\\u2065\\u2066\\u2069", "clean escapes U+2060 to U+2069")
 eq(m.clean("a\ufeffb"), "a\\ufeffb", "clean escapes the byte order mark")
-eq(m.clean("a\u061cb"), "a\\u61cb", "clean escapes the Arabic letter mark")
+eq(m.clean("a\u061cb"), "a\\u061cb", "clean escapes the Arabic letter mark")
 eq(m.clean("a\u0080b\u009fc\u0085"), "a\\x80b\\x9fc\\x85", "clean escapes C1 controls as \\xNN")
 eq(m.clean("caf\u00e9 \u00a0 \u00ad \u00a1"), "caf\u00e9 \u00a0 \u00ad \u00a1", "clean keeps U+00A0 and other printable characters")
 

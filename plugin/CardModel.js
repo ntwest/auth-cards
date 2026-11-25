@@ -6,7 +6,8 @@ var KINDS = ["trusted", "reported", "observed", "warning"]
 // How a card looks: an ssh login and a remote approval each have an accent of their own, so a
 // remote request never passes for the local pkexec dialog. No look keeps the caller's accent.
 var LOOKS = ["ssh-login", "remote-approval"]
-var ROOT_WARNING = "!! SSH ROOT ACCESS REQUESTED !!"
+var WARNING_ICON = "\uf071"
+var ROOT_WARNING = WARNING_ICON + " SSH ROOT ACCESS REQUESTED"
 // What a card past its deadline answers: nobody answered, which is not the owner's no (CANCEL).
 var REPLY_ON_EXPIRY = "EXPIRED"
 var MAX_ROWS = 16
@@ -34,7 +35,7 @@ function clean(text) {
       out += "\\x" + ("0" + code.toString(16)).slice(-2)
     } else if ((code >= 0x200b && code <= 0x200f) || (code >= 0x202a && code <= 0x202e)
                || (code >= 0x2060 && code <= 0x2069) || code === 0xfeff || code === 0x061c) {
-      out += "\\u" + code.toString(16)
+      out += "\\u" + ("000" + code.toString(16)).slice(-4)
     } else {
       out += c
     }
@@ -147,8 +148,8 @@ function withPin(cards, key, socket, pin) {
 
 // The kind of request a card names: "SSH" for an ssh login, else none.
 function requestKindFor(card) { return card && card.look === "ssh-login" ? "SSH" : "" }
-// The warning under a root login's card, or "".
-function rootWarning(card) { return card && card.rootLogin === true ? ROOT_WARNING : "" }
+// The root box on an ssh login card whose user is root, or "". Never on another kind of card.
+function rootWarning(card) { return card && card.look === "ssh-login" && card.rootLogin === true ? ROOT_WARNING : "" }
 
 // Accent selection, ported unchanged from ntw.ssh-askpass and ntw.privilege-seat so a card's
 // colour is the one its old prompt had. Colours are {r, g, b, a}, each 0..1, or a #rrggbb /
@@ -249,6 +250,7 @@ function approvalAccent(theme) {
 
 // The accent a look asks for, or null for no look (the caller keeps its own accent).
 function accentFor(look, theme) {
+  if (!parseColor(theme.polkitAccent) || !parseColor(theme.background)) return null
   if (look === "ssh-login") return sshAccent(theme)
   if (look === "remote-approval") return approvalAccent(theme)
   return null
@@ -256,11 +258,14 @@ function accentFor(look, theme) {
 
 function pinField(card) { return !!card && card.state === "pin" && card.pin === "verified" }
 // The submit button's label: a PIN card's sends the PIN; every other card's approves.
-// The face icon: a lock while a PIN card asks for or checks the PIN, the key otherwise, so the
-// key appears only once a touch is wanted.
+// The face icon: the key only while a touch is wanted (touch, or busy), a lock otherwise, so a
+// PIN card never shows the key.
 var KEY_ICON = "\uf43d"
 var LOCK_ICON = "\uf023"
-function iconFor(card) { return card && card.state === "pin" ? LOCK_ICON : KEY_ICON }
+function iconFor(card) { return card && (card.state === "touch" || card.state === "busy") ? KEY_ICON : LOCK_ICON }
+// The lock inside a PIN card's field, so the PIN is typed under a lock (the face icon is hidden
+// while the field shows).
+function inputIconFor(card) { return card && card.state === "pin" ? LOCK_ICON : "" }
 
 function submitLabel(card) { return pinField(card) ? "Send PIN" : "Approve" }
 function pinWarning(card) { return card && card.state === "pin" && card.pin === "untrusted" ? UNVERIFIED : "" }
@@ -321,6 +326,7 @@ if (typeof module !== "undefined" && module.exports) {
   module.exports.LOOKS = LOOKS
   module.exports.requestKindFor = requestKindFor
   module.exports.rootWarning = rootWarning
+  module.exports.WARNING_ICON = WARNING_ICON
   module.exports.parseColor = parseColor
   module.exports.toHex = toHex
   module.exports.toHsl = toHsl
@@ -334,6 +340,7 @@ if (typeof module !== "undefined" && module.exports) {
   module.exports.stateText = stateText
   module.exports.submitLabel = submitLabel
   module.exports.iconFor = iconFor
+  module.exports.inputIconFor = inputIconFor
   module.exports.KEY_ICON = KEY_ICON
   module.exports.LOCK_ICON = LOCK_ICON
   module.exports.pinCommand = pinCommand
@@ -362,12 +369,14 @@ function stateText(card, secondsLeft) {
   var left = secondsLeft > 0 ? " \u00b7 " + Math.ceil(secondsLeft) + " s" : ""
   var state = card ? card.state : "waiting"
   var key = card && card.keyName ? clean(card.keyName) : ""
+  // An ssh login's touch logs in; every other card's approves.
+  var then = card && card.look === "ssh-login" ? "log in" : "approve"
   if (state === "queued") return "Waiting for its turn"
-  if (state === "touch") return "Touch " + (key || "your security key") + " to approve \u00b7 Escape cancels" + left
+  if (state === "touch") return "Touch " + (key || "your security key") + " to " + then + " \u00b7 Escape cancels" + left
   if (state === "busy") {
     var held = card.heldBy ? "Key held by the cancelled request '" + shortenMiddle(card.heldBy, 48) + "'"
                            : "Key held by a cancelled request"
-    return held + "\nTouch to release it (it will not run), then touch again to approve \u00b7 Escape cancels" + left
+    return held + "\nTouch to release it (it will not run), then touch again to " + then + " \u00b7 Escape cancels" + left
   }
   if (state === "pin") {
     if (card.pin === "checking") return "Checking this card\u2026"
