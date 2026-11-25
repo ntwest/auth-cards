@@ -31,11 +31,17 @@ function clean(text) {
   // is kept whole, so the count in it stays the one counted on the original. A marker with too
   // many digits, or a longer text, is cut as any other text.
   var cut = MARKED_RE.exec(s)
-  if (cut) {
+  // `$` also matches before one trailing line break, which would drop that character and keep a
+  // marker Rust rejects. The match has to cover the whole string.
+  if (cut && cut[0].length === s.length) {
     var kept = cut[1].match(/\\x[0-9a-f]{2}|\\u[0-9a-f]{4}|[\s\S]/gu) || []
     if (kept.length <= MAX_TEXT) return escapeChars(Array.from(cut[1]), Infinity).text + "\u2026 " + Number(cut[2]) + " more characters"
   }
   var chars = Array.from(s)
+  var units = s.match(/\\x[0-9a-f]{2}|\\u[0-9a-f]{4}|[\s\S]/gu) || []
+  // Already escaped, and still at most MAX_TEXT characters: the escapes made the string longer
+  // than the cap, but nothing was cut. Keep it, so a second pass does not invent a count.
+  if (units.length < chars.length && units.length <= MAX_TEXT) return escapeChars(chars, Infinity).text
   var r = escapeChars(chars, MAX_TEXT)
   var rest = chars.length - r.shown
   return rest > 0 ? r.text + "\u2026 " + rest + " more characters" : r.text

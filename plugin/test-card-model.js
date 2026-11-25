@@ -323,6 +323,11 @@ eq(m.WARNING_ICON, "\uf071", "the glyph is the icon font's fa-warning")
   const forged3 = m.clean("x".repeat(512) + marker("9".repeat(30)))
   check(/^x{512}\u2026 \d+ more characters$/.test(forged3) && forged3.length < 600, "a marker with too many digits is not trusted")
   eq(m.clean("x".repeat(4096)), "x".repeat(512) + marker(3584), "plain text over the cap is cut with its count")
+  // 86 format characters escape to 516 characters and need no marker. A second pass must not cut one.
+  const formats = m.clean("\u200b".repeat(86))
+  eq(m.clean(formats), formats, "86 format characters stay whole on the second pass")
+  check(formats.indexOf("more characters") === -1, "86 format characters are under the cap")
+  eq(m.clean("hello\u2026 5 more characters\n"), "hello\u2026 5 more characters\\x0a", "a trailing newline is not a finished marker")
 }
 
 // clean escapes zero-width and format characters and C1 controls too, so nothing is hidden.
