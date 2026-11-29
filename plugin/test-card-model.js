@@ -25,6 +25,13 @@ check(!variant(p => { p.rows[0].kind = "bold" }).ok, "rejects unknown row kind")
 check(!variant(p => { p.rows = Array(17).fill(p.rows[0]) }).ok, "rejects seventeen rows")
 check(variant(p => { p.rows = Array(16).fill(p.rows[0]) }).ok, "accepts sixteen rows")
 
+eq(variant(p => { p.heldBy = null; p.state = null; p.rows = null }).error,
+   "bad heldBy", "show text is checked before metadata and rows")
+eq(variant(p => { p.rows = null; p.deadlineUnix = null; p.reply = null }).error,
+   "bad rows", "rows are checked before the deadline and reply")
+eq(variant(p => { p.action = "close"; p.title = null; p.reply = null }),
+   {ok: true, card: {action: "close", requestKey: good.requestKey}}, "close ignores show fields")
+
 eq(m.clean("a\u001bb‮c"), "a\\x1bb\\u202ec", "clean escapes control and bidi")
 eq(m.clean("tab\there"), "tab\\x09here", "clean escapes tab")
 const long = m.clean("x".repeat(600))
@@ -124,7 +131,11 @@ eq([m.pinHelper(""), m.pinHelper("relative"), m.pinHelper("/home/../tmp")], ["",
 check(m.pinCommand(m.parse(pinPayload).card, "fetch", "") === null, "no helper, no command")
 check(!pinVariant(p => { p.pinTries = -1 }).ok, "rejects negative tries")
 check(!pinVariant(p => { p.pinTries = 1.5 }).ok, "rejects fractional tries")
-check(pinVariant(p => { delete p.pinTries }).ok, "tries are optional")
+eq(pinVariant(p => { delete p.pinTries }).card.pinTries, -1, "missing tries use the unknown count")
+eq(pinVariant(p => { p.pinSocket = null; p.pinHelper = null; p.pinTries = -1 }).error,
+   "bad pinSocket", "the PIN socket is checked before the helper and tries")
+eq(pinVariant(p => { p.pinHelper = null; p.pinTries = -1 }).error,
+   "bad pinHelper", "a named helper is rejected before the tries check")
 const fetchedText = JSON.stringify({title: "Sign in to b‮", subtitle: "from a", command: "ssh b",
   rows: [{label: "PIN", value: "Wrong PIN, 6 tries left", kind: "warning"}]})
 
