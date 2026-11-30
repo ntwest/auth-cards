@@ -20,7 +20,7 @@ Read the high-level picture first, then the mid-level walkthrough in this docume
 
 The owner approves or cancels at the seat. The program that needs the answer lives in `remote-approval`. It must not draw its own card, and the card must not learn PAM, SSH, or key operations.
 
-The earlier plan is the `auth-cards` section of [/mnt/work/projects/omarchy-auth-prompts/docs/superpowers/specs/2026-11-22-remote-approval-design.md](/mnt/work/projects/omarchy-auth-prompts/docs/superpowers/specs/2026-11-22-remote-approval-design.md), read at the heading `### auth-cards (new repo, QML)`. That section asks for one Quickshell plugin, a JSON payload plus a reply path, and `seat-agent-proxy` as the only consumer. The code on `master` is that plugin. Where that section and the code differ, the later section "Where the earlier plan and the code differ" names the difference. A difference is not a decision to change the code.
+The earlier plan is the `auth-cards` section of [/mnt/work/projects/omarchy-auth-prompts/docs/specs/2026-11-22-remote-approval-design.md](/mnt/work/projects/omarchy-auth-prompts/docs/specs/2026-11-22-remote-approval-design.md), read at the heading `### auth-cards (new repo, QML)`. That section asks for one Quickshell plugin, a JSON payload plus a reply path, and `seat-agent-proxy` as the only consumer. The code on `master` is that plugin. Where that section and the code differ, the later section "Where the earlier plan and the code differ" names the difference. A difference is not a decision to change the code.
 
 ## Goals & Non-Goals
 
@@ -370,7 +370,7 @@ Should a helper that fails to start become `untrusted`? The code does that when 
 - [/mnt/work/projects/auth-cards/plugin/Card.qml](/mnt/work/projects/auth-cards/plugin/Card.qml)
 - [/mnt/work/projects/auth-cards/plugin/AuthCard.qml](/mnt/work/projects/auth-cards/plugin/AuthCard.qml)
 - [/mnt/work/projects/auth-cards/plugin/manifest.json](/mnt/work/projects/auth-cards/plugin/manifest.json)
-- [/mnt/work/projects/omarchy-auth-prompts/docs/superpowers/specs/2026-11-22-remote-approval-design.md](/mnt/work/projects/omarchy-auth-prompts/docs/superpowers/specs/2026-11-22-remote-approval-design.md), section `auth-cards`
+- [/mnt/work/projects/omarchy-auth-prompts/docs/specs/2026-11-22-remote-approval-design.md](/mnt/work/projects/omarchy-auth-prompts/docs/specs/2026-11-22-remote-approval-design.md), section `auth-cards`
 - Boundary checked, not changed: [/mnt/work/projects/remote-approval/crates/card-client/src/lib.rs](/mnt/work/projects/remote-approval/crates/card-client/src/lib.rs) and [/mnt/work/projects/remote-approval/crates/card-pin/src/lib.rs](/mnt/work/projects/remote-approval/crates/card-pin/src/lib.rs)
 
 ## PR Plan
