@@ -77,15 +77,31 @@ function parse(p) {
   if (!isString(p.requestKey) || !KEY_RE.test(p.requestKey)) return {ok: false, error: "bad requestKey"}
   if (p.action === "close") return {ok: true, card: {action: "close", requestKey: p.requestKey}}
   if (p.action !== "show") return {ok: false, error: "unknown action"}
-  if (!isString(p.title)) return {ok: false, error: "bad title"}
-  if (p.subtitle !== undefined && !isString(p.subtitle)) return {ok: false, error: "bad subtitle"}
-  if (p.command !== undefined && !isString(p.command)) return {ok: false, error: "bad command"}
-  if (p.heldBy !== undefined && !isString(p.heldBy)) return {ok: false, error: "bad heldBy"}
-  if (STATES.indexOf(p.state) === -1) return {ok: false, error: "unknown state"}
+  return parseShow(p)
+}
+
+function showTextError(p) {
+  if (!isString(p.title)) return "bad title"
+  if (p.subtitle !== undefined && !isString(p.subtitle)) return "bad subtitle"
+  if (p.command !== undefined && !isString(p.command)) return "bad command"
+  if (p.heldBy !== undefined && !isString(p.heldBy)) return "bad heldBy"
+  return ""
+}
+
+function showFieldError(p) {
+  var error = showTextError(p)
+  if (error) return error
+  if (STATES.indexOf(p.state) === -1) return "unknown state"
   if (p.keyName !== undefined && !(isString(p.keyName) && KEY_NAME_RE.test(p.keyName)))
-    return {ok: false, error: "bad keyName"}
-  if (p.look !== undefined && LOOKS.indexOf(p.look) === -1) return {ok: false, error: "bad look"}
-  if (p.rootLogin !== undefined && typeof p.rootLogin !== "boolean") return {ok: false, error: "bad rootLogin"}
+    return "bad keyName"
+  if (p.look !== undefined && LOOKS.indexOf(p.look) === -1) return "bad look"
+  if (p.rootLogin !== undefined && typeof p.rootLogin !== "boolean") return "bad rootLogin"
+  return ""
+}
+
+function parseShow(p) {
+  var error = showFieldError(p)
+  if (error) return {ok: false, error: error}
   var rows = cleanRows(p.rows)
   if (!rows) return {ok: false, error: "bad rows"}
   if (typeof p.deadlineUnix !== "number" || !isFinite(p.deadlineUnix)) return {ok: false, error: "bad deadline"}
@@ -96,10 +112,12 @@ function parse(p) {
     state: p.state, rows: rows, deadlineUnix: p.deadlineUnix, reply: p.reply}
   if (p.look !== undefined) card.look = p.look
   if (p.rootLogin !== undefined) card.rootLogin = p.rootLogin
-  if (p.state !== "pin") {
-    if (p.keyName !== undefined) card.keyName = clean(p.keyName)
-    return {ok: true, card: card}
-  }
+  if (p.state === "pin") return parsePin(p, card)
+  if (p.keyName !== undefined) card.keyName = clean(p.keyName)
+  return {ok: true, card: card}
+}
+
+function parsePin(p, card) {
   if (!isString(p.pinSocket) || !PIN_SOCKET_RE.test(p.pinSocket)) return {ok: false, error: "bad pinSocket"}
   // Any owner process can summon a card: a payload that names a program to run is refused.
   if (p.pinHelper !== undefined) return {ok: false, error: "bad pinHelper"}
@@ -390,25 +408,28 @@ function stateText(card, secondsLeft) {
   var left = secondsLeft > 0 ? " \u00b7 " + Math.ceil(secondsLeft) + " s" : ""
   var state = card ? card.state : "waiting"
   var key = card && card.keyName ? clean(card.keyName) : ""
+  var keyLabel = key || "your security key"
   // An ssh login's touch logs in; every other card's approves.
   var then = card && card.look === "ssh-login" ? "log in" : "approve"
   if (state === "queued") return "Waiting for its turn"
-  if (state === "touch") return "Touch " + (key || "your security key") + " to " + then + " \u00b7 Escape cancels" + left
+  if (state === "touch") return "Touch " + keyLabel + " to " + then + " \u00b7 Escape cancels" + left
   if (state === "busy") {
     var held = card.heldBy ? "Key held by the cancelled request '" + shortenMiddle(card.heldBy, 48) + "'"
                            : "Key held by a cancelled request"
     return held + "\nTouch to release it (it will not run), then touch again to " + then + " \u00b7 Escape cancels" + left
   }
-  if (state === "pin") {
-    if (card.pin === "checking") return "Checking this card\u2026"
-    if (card.pin === "sent") return "Checking the PIN" + (key ? " for " + key : "") + "\u2026"
-    if (card.pin === "failed") return "The PIN could not be sent \u00b7 Escape cancels"
-    if (card.pin !== "verified") return "Escape cancels"
-    var tries = card.pinTries >= 0 ? " (" + card.pinTries + (card.pinTries === 1 ? " try" : " tries") + " left)" : ""
-    return (key ? "Enter the PIN for " + key : "Enter your security key's PIN") + tries + " \u00b7 Escape cancels" + left
-  }
+  if (state === "pin") return pinStateText(card, key, left)
   if (state === "error") return "This request failed"
   if (state === "cancelled") return "Cancelled"
-  return "Approve to use " + (key || "your security key") + left
+  return "Approve to use " + keyLabel + left
+}
+
+function pinStateText(card, key, left) {
+  if (card.pin === "checking") return "Checking this card\u2026"
+  if (card.pin === "sent") return "Checking the PIN" + (key ? " for " + key : "") + "\u2026"
+  if (card.pin === "failed") return "The PIN could not be sent \u00b7 Escape cancels"
+  if (card.pin !== "verified") return "Escape cancels"
+  var tries = card.pinTries >= 0 ? " (" + card.pinTries + (card.pinTries === 1 ? " try" : " tries") + " left)" : ""
+  return (key ? "Enter the PIN for " + key : "Enter your security key's PIN") + tries + " \u00b7 Escape cancels" + left
 }
 
