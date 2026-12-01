@@ -1,63 +1,28 @@
-# Card pictures
+# auth-cards pictures
 
-The walkthrough at [/mnt/work/projects/auth-cards/docs/architecture.md](/mnt/work/projects/auth-cards/docs/architecture.md) wins where a picture differs. There is no container picture, because auth-cards is one panel plugin.
+These pictures show auth-cards from the machines down to one card's states. They were redrawn on 2026-12-01 from the code in this repo and its two sister repos. Each picture's `.puml` file names its sources in comments at the top. Where a picture and the code disagree, the code wins: fix the picture.
 
-Each picture is embedded as SVG and as PNG. The image is also a link to that file. Open the SVG to follow a box link. The PNG is the same picture without those links.
+Each picture has a `.puml` source, an `.svg` with working box links, and a `.png` of the same drawing. Render from this folder with `plantuml -tsvg <file>.puml` and `plantuml -tpng <file>.puml`. [names.puml](names.puml) holds the shared names. Aliases for things in remote-approval match that repo's `docs/diagrams/names.puml`.
 
-[names.puml](names.puml) holds the names the pictures share.
+## Structure, from the outside in
 
-## System zoom
+| Picture | Zoom | Links to |
+| --- | --- | --- |
+| [context.svg](context.svg) | The owner, auth-cards, omarchy-auth-prompts, remote-approval, the Omarchy shell and the key. | The auth-cards box opens `container.svg`. |
+| [container.svg](container.svg) | The four parts of this repo: the panel plugin, `AuthCard.qml`, the card-v1 protocol and the preview harness, with what uses each one. | The boundary goes back to `context.svg`. The plugin opens `component-panel_plugin.svg`. |
+| [component-panel_plugin.svg](component-panel_plugin.svg) | Inside the panel plugin: `shell.qml`, `CardModel.js`, `Accent.js`, `Card.qml`. | The boundary goes back to `container.svg`. |
+| [deployment-machines.svg](deployment-machines.svg) | What auth-cards code each machine runs, as last recorded: omarchy-main, Asus, Legion, basement. | None. |
 
-This picture shows the owner, auth-cards, card-client, and card-pin. The auth-cards box opens the component picture.
+## Flows
 
-[![Context: the owner, auth-cards, card-client, and card-pin](context.svg)](context.svg)
+| Picture | Story |
+| --- | --- |
+| [sequence-local-pkexec.svg](sequence-local-pkexec.svg) | A `pkexec` at the machine the owner sits at. The local polkit card draws `AuthCard.qml`, and `pam_u2f` waits for the touch. |
+| [sequence-remote-approval.svg](sequence-remote-approval.svg) | A root request on a target, approved by a touch at the seat. Shows the summon, `SHOWN`, and each way the card ends. |
+| [sequence-ssh-login.svg](sequence-ssh-login.svg) | An SSH login from the seat: a touch-only key, and a PIN key through `card-pin` before the touch. |
+| [sequence-install.svg](sequence-install.svg) | How a card change reaches each host: the seat's plugin symlink, and the copy omarchy-auth-prompts packages. |
+| [sequence-show.svg](sequence-show.svg) | One card inside the plugin, from `open()` to `SHOWN`, `APPROVE`, `CANCEL`, `EXPIRED`, `CLOSED`, or a `close` with no reply. |
+| [sequence-pin.svg](sequence-pin.svg) | A PIN card inside the plugin: fetch, send, the untrusted paths, and a missing helper. |
+| [state-card.svg](state-card.svg) | A card's states. It marks which states a caller really sends today. |
 
-[![PNG of that system picture](context.png)](context.png)
-
-The picture says `Enter on waiting or PIN`. The code submits on Enter for a waiting card or a verified PIN field.
-
-Next picture: [component-plugin.svg](component-plugin.svg).
-
-Source: [context.puml](context.puml).
-
-## Plugin components
-
-This picture shows `shell.qml`, `CardModel.js`, and `Card.qml`. Its boundary opens the system picture. The code is [plugin/shell.qml](../../plugin/shell.qml), [plugin/CardModel.js](../../plugin/CardModel.js), and [plugin/Card.qml](../../plugin/Card.qml).
-
-[![Plugin pieces: shell.qml, CardModel.js, and Card.qml](component-plugin.svg)](component-plugin.svg)
-
-[![PNG of the plugin components](component-plugin.png)](component-plugin.png)
-
-The picture says `Enter submits waiting or a PIN`. Same limit.
-
-Next picture: [sequence-show.svg](sequence-show.svg).
-
-Source: [component-plugin.puml](component-plugin.puml).
-
-## One show
-
-This picture shows one show payload, then SHOWN, APPROVE, CANCEL, EXPIRED, CLOSED, or a close with no reply. The code is [plugin/shell.qml](../../plugin/shell.qml) and [plugin/CardModel.js](../../plugin/CardModel.js).
-
-[![Show: SHOWN, APPROVE, CANCEL, EXPIRED, CLOSED, and close with no reply](sequence-show.svg)](sequence-show.svg)
-
-[![PNG of that card show](sequence-show.png)](sequence-show.png)
-
-The picture draws `not JSON, or parse refuses` as CardModel returning not ok. A JSON syntax error returns in shell.qml before parse, writes nothing, and logs nothing. Only a CardModel.parse refusal logs `auth-cards: refused payload:`.
-
-Next picture: [sequence-pin.svg](sequence-pin.svg).
-
-Source: [sequence-show.puml](sequence-show.puml).
-
-## PIN summon
-
-This picture shows a pin summon, the card-pin fetch, and send. The code is the same two files.
-
-[![PIN: the card-pin fetch and send](sequence-pin.svg)](sequence-pin.svg)
-
-[![PNG of that PIN summon](sequence-pin.png)](sequence-pin.png)
-
-The picture draws a missing `$HOME/.local/lib/remote-approval/card-pin` as `withPin untrusted`. The code does not check that the file exists. A missing binary stays on `Checking this card…`. `withPin untrusted` runs when pinCommand is null or createObject fails, and also when send exits 3.
-
-Next picture: none. The contract is [/mnt/work/projects/auth-cards/protocol/card-v1.schema.json](/mnt/work/projects/auth-cards/protocol/card-v1.schema.json).
-
-Source: [sequence-pin.puml](sequence-pin.puml).
+The walkthrough is [docs/architecture.md](../architecture.md). Open items and gaps are in [docs/open-items.md](../open-items.md).

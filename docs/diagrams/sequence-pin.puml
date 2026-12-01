@@ -1,53 +1,55 @@
 @startuml
+' A PIN card. Sources: plugin/shell.qml open(), runPin(), pinDone(), sendPin(), cancelCard();
+' plugin/CardModel.js parsePin(), pinCommand(), fetched(), withPin(), pinSubmit().
+' Quickshell 0.3.2 emits no exited signal when a program fails to start. Checked 2026-12-01.
 !include <C4/C4_Sequence>
 !include names.puml
 
-System_Ext(cardClient, $cardClientLabel, "remote-approval")
+System_Ext(card_client, $cardClientLabel, "remote-approval")
 Component(shell, $shellLabel, "Quickshell QML", "UI")
-Component(cardModel, $cardModelLabel, "JavaScript", "card-v1")
+Component(card_model, $cardModelLabel, "JavaScript", "card-v1")
 Component(card, $cardLabel, "QML", "UI")
-System_Ext(cardPin, $cardPinLabel, "remote-approval")
-Person(person, $personLabel, "At the seat")
+System_Ext(card_pin, $cardPinLabel, "remote-approval")
+Person(owner, $ownerLabel, "At the seat")
 
-cardClient -> shell : show JSON, state pin
-shell -> cardModel : parse
-cardModel --> shell : title "Security key PIN", pin checking\nsummon text and keyName dropped
-alt $HOME/.local/lib/remote-approval/card-pin is missing
-  shell -> cardModel : withPin untrusted
-  cardModel --> card : warning, no PIN field
-else helper exists
-  shell -> cardPin : card-pin fetch pinSocket
+card_client -> shell : show JSON, state pin, pinSocket
+shell -> card_model : parse
+card_model --> shell : title "Security key PIN", pin checking\nsummon text and keyName dropped; look and rootLogin kept
+note right of shell : the fetch starts even when this card is behind another
+alt HOME unusable, or the Process cannot be created
+  shell -> card_model : withPin untrusted
+  card_model --> card : "This card could not be verified", no field
+else card-pin is missing on disk
+  shell -> card_pin : start fails
+  note right of shell : Quickshell logs the failure and emits no exit.\nThe card stays on "Checking this card…" until Escape or the deadline.
+else helper runs
+  shell -> card_pin : card-pin fetch pinSocket
   alt exit 0 and the text passes the checks
-    cardPin --> shell : JSON title, rows, optional keyName
-    shell -> cardModel : fetched verified
-    cardModel --> card : service text and the PIN field
-    person -> card : digits, then Enter
-    card -> shell : submit
-    shell -> cardModel : withPin sent, field cleared
-    shell -> cardPin : card-pin send pinSocket\nPIN on stdin only
+    card_pin --> shell : JSON title, rows, optional subtitle, command, keyName
+    shell -> card_model : fetched: verified
+    card_model --> card : service text and the PIN field
+    owner -> card : digits, then Enter
+    shell -> card_model : withPin sent; field cleared
+    shell -> card_pin : card-pin send pinSocket, PIN on stdin only
     alt exit 0
-      cardPin --> shell : stays sent until a new summon
+      card_pin --> shell : stays sent until the next summon
     else exit 3
-      cardPin --> shell : untrusted
-      shell -> cardModel : withPin untrusted
+      shell -> card_model : withPin untrusted
     else any other exit
-      cardPin --> shell : failed
-      shell -> cardModel : withPin failed
+      shell -> card_model : withPin failed
     end
-  else exit is not 0, or the text fails the checks
-    cardPin --> shell : no usable text
-    shell -> cardModel : fetched untrusted
-    cardModel --> card : warning, no PIN field
+  else any other result
+    shell -> card_model : fetched: untrusted
+    card_model --> card : warning, no field
   end
 end
-opt Escape while the card is up
-  person -> card : Escape
-  card -> shell : cancel
-  note right of shell : The field is cleared. The PIN is not sent.
-  shell --> cardClient : CANCEL
+opt Escape at any point
+  owner -> card : Escape
+  note right of shell : the field is cleared; nothing is sent
+  shell --> card_client : CANCEL
 end
-opt same requestKey, new pinSocket
-  cardClient -> shell : show JSON again
-  note right of shell : The field empties and fetch runs again.
+opt wrong PIN: the service sends the same requestKey with a new pinSocket
+  card_client -> shell : show JSON again
+  note right of shell : the field empties and the fetch runs again
 end
 @enduml

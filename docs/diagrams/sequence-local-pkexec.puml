@@ -1,0 +1,42 @@
+@startuml
+' A pkexec on the machine the owner sits at. auth-cards supplies only the card drawing.
+' Sources: omarchy-auth-prompts docs/architecture/local-authentication.md (turn list, PAM waiter,
+' pam_u2f cue, orphaned wait), docs/architecture/authentication-ui.md (400 ms input guard, packaged
+' card), docs/adr/0001-local-polkit-shares-auth-card.md; remote-approval docs/architecture.md
+' (approve-pam steps aside for a desktop request on an unlocked target). Live check recorded
+' 2026-12-01 in shared fact auth-prompts-release-5b8b864-20261201.
+actor "Owner" as owner
+participant "pkexec-queued" as pq
+participant "auth-turn" as turn
+participant "polkitd and its helper" as polkit
+participant "approve-pam" as approve_pam
+participant "PAM waiter" as waiter
+participant "pam_u2f" as u2f
+participant "ntw.polkit plugin\n(packaged AuthCard.qml)" as polkit_card
+participant "Security key" as key
+
+owner -> pq : pkexec-queued <command>
+pq -> turn : join the turn list
+turn --> pq : your turn (waits up to 600 s, else exit 75)
+pq -> polkit : pkexec <command>
+polkit -> polkit_card : BeginAuthentication
+polkit_card -> turn : auth-turn polkit-session claims this request
+polkit -> approve_pam : first auth line
+approve_pam --> polkit : step aside: desktop request, target unlocked
+polkit -> waiter : pam_exec waiter
+waiter --> polkit : go on in turn
+polkit -> u2f : pam_u2f cue
+u2f -> polkit_card : touch message
+note right of polkit_card : the card ignores keys for 400 ms after it appears
+polkit_card -> owner : card: process, action, "Touch your security key"
+alt owner touches
+  owner -> key : touch
+  key --> u2f : assertion
+  u2f --> polkit : success
+  polkit --> pq : the command runs as root
+else Escape
+  owner -> polkit_card : Escape
+  polkit_card -> polkit : cancel
+  note over u2f, key : pam_u2f keeps waiting on the key for about 29 s;\na late touch approves nothing
+end
+@enduml

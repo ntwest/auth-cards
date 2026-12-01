@@ -1,0 +1,30 @@
+@startuml
+' Sources: plugin/shell.qml, plugin/Card.qml, plugin/CardModel.js, plugin/Accent.js. Checked 2026-12-01.
+!include <C4/C4_Component>
+!include names.puml
+
+Person(owner, $ownerLabel, "At the seat")
+System_Ext(card_client, $cardClientLabel, "crate in remote-approval")
+System_Ext(card_pin, $cardPinLabel, "program in remote-approval")
+Container_Ext(auth_card, $authCardLabel, "QML", "UI. Draws the card")
+
+Container_Boundary(panel_plugin, $panelPluginLabel, $link="container.svg") {
+  Component(shell, $shellLabel, "Quickshell QML", "open(), the open list, the 500 ms sweep, FIFO replies, runs card-pin, the overlay window")
+  Component(card_model, $cardModelLabel, "JavaScript", "parse and clean card-v1, upsert, sweep, PIN state, status text")
+  Component(accent, $accentLabel, "JavaScript", "the accent for each look, from the shell theme")
+  Component(card, $cardLabel, "QML", "maps one parsed card onto AuthCard")
+}
+
+Rel(card_client, shell, "summon", "card-v1 JSON to open()")
+Rel(shell, card_model, "parse, upsert, sweep, fetched, withPin")
+Rel(shell, card, "the front card")
+Rel(card, card_model, "stateText, rootWarning, pinField")
+Rel(card, accent, "accentFor(look)")
+Rel(card, auth_card, "is an")
+Rel(owner, auth_card, "Escape; Enter on waiting or a verified PIN field")
+Rel(card, shell, "submitRequested, cancelRequested")
+Rel(shell, card_client, "one FIFO line")
+Rel(shell, card_pin, "fetch or send", "argv; PIN on stdin")
+
+SHOW_LEGEND()
+@enduml

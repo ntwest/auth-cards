@@ -1,20 +1,18 @@
 # auth-cards architecture
 
-**Author:** agent:grok
+**Author:** agent:grok; revised by agent:claude on 2026-12-01
 
-**Date:** 2026-11-25
+**Date:** 2026-11-25, revised 2026-12-01
 
-**Status:** Draft
+**Status:** Active
 
-**Tree:** [/mnt/work/projects/auth-cards](/mnt/work/projects/auth-cards) at `5d842bd0b09920e6d0598f45248c358cd2a13613` on `master`, already pushed to the private origin `https://github.com/ntwest/auth-cards.git`. This document describes that tree. It does not propose a rebuild.
-
-The pictures under [/mnt/work/projects/auth-cards/docs/diagrams/](/mnt/work/projects/auth-cards/docs/diagrams/) are local and untracked. `git status` shows `docs/` untracked. They were not in that push. This document links them. It does not commit them.
+**Tree:** this document describes `master` as of 2026-12-01 plus branch `review-20261201`, which moved the accent colours into `plugin/Accent.js` and redrew the pictures. It does not propose a rebuild. Open items and gaps are in [docs/open-items.md](open-items.md).
 
 ## Overview
 
-auth-cards is the card the owner sees at the seat. It is one Omarchy shell panel plugin, `remote-approval.auth-cards`, plus the card-v1 display protocol that summons it. It does not implement PAM, SSH, or keys. Its one protocol consumer is `seat-agent-proxy` in [/mnt/work/projects/remote-approval](/mnt/work/projects/remote-approval), through the `card-client` crate. For a PIN card the plugin runs one fixed helper, `card-pin`, also from that repo.
+auth-cards is the card the owner sees at the seat. It is one Omarchy shell panel plugin, `remote-approval.auth-cards`, plus the card-v1 display protocol that summons it. It does not implement PAM, SSH, or keys. Its one protocol consumer is `seat-agent-proxy` in [/mnt/work/projects/remote-approval](/mnt/work/projects/remote-approval), through the `card-client` crate. For a PIN card the plugin runs one fixed helper, `card-pin`, also from that repo. `plugin/AuthCard.qml` is also the only copy of the card drawing: omarchy-auth-prompts packages it into its local polkit and SSH askpass plugins with `install.py --auth-card`.
 
-Read the high-level picture first, then the mid-level walkthrough in this document, then the sequence pictures and the schema. This document does not copy those detail designs. Where a picture and the code disagree, the code wins. The section "What the code does today" is that record. The pictures are not edited.
+Read the high-level picture first, then the mid-level walkthrough in this document, then the sequence pictures and the schema. This document does not copy those detail designs. Where a picture and the code disagree, the code wins, and the picture should be fixed. The section "What the code does today" records behavior that may surprise a reader.
 
 ## Background & Motivation
 
@@ -43,47 +41,23 @@ Out of scope:
 
 ## Proposed Design
 
-Read in this order.
+The pictures are indexed in [docs/diagrams/README.md](diagrams/README.md). Read them in this order.
 
-1. The high-level picture: [/mnt/work/projects/auth-cards/docs/diagrams/context.puml](/mnt/work/projects/auth-cards/docs/diagrams/context.puml) and [/mnt/work/projects/auth-cards/docs/diagrams/context.svg](/mnt/work/projects/auth-cards/docs/diagrams/context.svg). The index is [/mnt/work/projects/auth-cards/docs/diagrams/README.md](/mnt/work/projects/auth-cards/docs/diagrams/README.md).
-2. The mid-level walkthrough in this document. While reading it, open the plugin picture: [/mnt/work/projects/auth-cards/docs/diagrams/component-plugin.puml](/mnt/work/projects/auth-cards/docs/diagrams/component-plugin.puml) and [/mnt/work/projects/auth-cards/docs/diagrams/component-plugin.svg](/mnt/work/projects/auth-cards/docs/diagrams/component-plugin.svg).
-3. The flows and the contract. Show, `SHOWN`, `APPROVE`, `CANCEL`, `EXPIRED`, `CLOSED`, and `close` with no reply: [/mnt/work/projects/auth-cards/docs/diagrams/sequence-show.puml](/mnt/work/projects/auth-cards/docs/diagrams/sequence-show.puml) and [/mnt/work/projects/auth-cards/docs/diagrams/sequence-show.svg](/mnt/work/projects/auth-cards/docs/diagrams/sequence-show.svg). PIN fetch and send: [/mnt/work/projects/auth-cards/docs/diagrams/sequence-pin.puml](/mnt/work/projects/auth-cards/docs/diagrams/sequence-pin.puml) and [/mnt/work/projects/auth-cards/docs/diagrams/sequence-pin.svg](/mnt/work/projects/auth-cards/docs/diagrams/sequence-pin.svg). The contract: [/mnt/work/projects/auth-cards/protocol/card-v1.schema.json](/mnt/work/projects/auth-cards/protocol/card-v1.schema.json) and the fixtures in [/mnt/work/projects/auth-cards/protocol/examples/](/mnt/work/projects/auth-cards/protocol/examples/).
+1. Where auth-cards sits: [context.svg](diagrams/context.svg), then the machines in [deployment-machines.svg](diagrams/deployment-machines.svg).
+2. The parts of this repo: [container.svg](diagrams/container.svg), then inside the panel plugin: [component-panel_plugin.svg](diagrams/component-panel_plugin.svg).
+3. The flows across repos: a local `pkexec` in [sequence-local-pkexec.svg](diagrams/sequence-local-pkexec.svg), a remote approval in [sequence-remote-approval.svg](diagrams/sequence-remote-approval.svg), an SSH login with a touch or PIN key in [sequence-ssh-login.svg](diagrams/sequence-ssh-login.svg), and how a change is installed in [sequence-install.svg](diagrams/sequence-install.svg).
+4. Inside the plugin: one card in [sequence-show.svg](diagrams/sequence-show.svg), a PIN card in [sequence-pin.svg](diagrams/sequence-pin.svg), and the states in [state-card.svg](diagrams/state-card.svg).
+5. The contract: [protocol/card-v1.schema.json](../protocol/card-v1.schema.json) and the fixtures in [protocol/examples/](../protocol/examples/).
 
-The image paths below are relative to [/mnt/work/projects/auth-cards/docs/architecture.md](/mnt/work/projects/auth-cards/docs/architecture.md). Each picture is embedded as SVG and as PNG. The image is also a link to that file. Open the SVG to follow a box link. The PNG is the same picture without those links. An image tag does not keep the links inside an SVG.
+Each picture also has a PNG beside its SVG. Open the SVG to follow a box link.
 
-[![Context: the owner, auth-cards, card-client, and card-pin](diagrams/context.svg)](diagrams/context.svg)
+[![Context: the owner, auth-cards, its sister repos, the shell and the key](diagrams/context.png)](diagrams/context.svg)
 
-[![PNG of that system picture](diagrams/context.png)](diagrams/context.png)
+[![Containers: the panel plugin, AuthCard.qml, the protocol and the preview harness](diagrams/container.png)](diagrams/container.svg)
 
-This picture is the owner at the seat, the auth-cards plugin, card-client, and card-pin. Next is [Plugin pieces](#plugin-pieces).
-
-[![Plugin pieces: shell.qml, CardModel.js, and Card.qml](diagrams/component-plugin.svg)](diagrams/component-plugin.svg)
-
-[![PNG of the plugin components](diagrams/component-plugin.png)](diagrams/component-plugin.png)
-
-This picture is shell.qml, CardModel.js, and Card.qml inside the one plugin. Next is [Summon, reply, and the front card](#summon-reply-and-the-front-card).
-
-[![Show: SHOWN, APPROVE, CANCEL, EXPIRED, CLOSED, and close with no reply](diagrams/sequence-show.svg)](diagrams/sequence-show.svg)
-
-[![PNG of that card show](diagrams/sequence-show.png)](diagrams/sequence-show.png)
-
-This picture is one show, then `SHOWN`, `APPROVE`, `CANCEL`, `EXPIRED`, `CLOSED`, or a close with no reply. Next is [PIN](#pin).
-
-[![PIN: the card-pin fetch and send](diagrams/sequence-pin.svg)](diagrams/sequence-pin.svg)
-
-[![PNG of that PIN summon](diagrams/sequence-pin.png)](diagrams/sequence-pin.png)
-
-This picture is a pin summon, the card-pin fetch, and send. Next is the schema [/mnt/work/projects/auth-cards/protocol/card-v1.schema.json](/mnt/work/projects/auth-cards/protocol/card-v1.schema.json).
-
-The pictures share names from [/mnt/work/projects/auth-cards/docs/diagrams/names.puml](/mnt/work/projects/auth-cards/docs/diagrams/names.puml). The plugin picture draws a boundary around the plugin files. That boundary is the plugin. There is no container picture, and this document does not add one.
-
-Where a picture and this walkthrough disagree, follow the walkthrough. "What the code does today" wins. The pictures are not edited. Two Enter labels are already wider than the code. [/mnt/work/projects/auth-cards/docs/diagrams/context.puml](/mnt/work/projects/auth-cards/docs/diagrams/context.puml) and its svg say `Enter on waiting or PIN`. [/mnt/work/projects/auth-cards/docs/diagrams/component-plugin.puml](/mnt/work/projects/auth-cards/docs/diagrams/component-plugin.puml) and its svg say `Enter submits waiting or a PIN`. Enter submits a waiting card or a verified PIN field. `queued`, `touch`, `busy`, `error`, `cancelled`, and a PIN card that is not `verified` do not submit on Enter. The sequence pictures disagree in two further phrases, quoted in the sections they affect.
+[![Machines: what auth-cards code each host runs](diagrams/deployment-machines.png)](diagrams/deployment-machines.svg)
 
 ### The owner, the plugin, and the two programs
-
-[![Context: the owner, auth-cards, card-client, and card-pin](diagrams/context.svg)](diagrams/context.svg)
-
-[![PNG of that system picture](diagrams/context.png)](diagrams/context.png)
 
 Four parties meet at the seat. The owner answers the front card. The plugin shows it. `card-client` summons it. `card-pin` fetches the PIN card's text and takes the PIN.
 
@@ -113,23 +87,22 @@ The plugin never talks to PAM, sshd, or a FIDO device. `look` and `rootLogin` ch
 
 ### Plugin pieces
 
-[![Plugin pieces: shell.qml, CardModel.js, and Card.qml](diagrams/component-plugin.svg)](diagrams/component-plugin.svg)
+[![Inside the panel plugin: shell.qml, CardModel.js, Accent.js and Card.qml](diagrams/component-panel_plugin.png)](diagrams/component-panel_plugin.svg)
 
-[![PNG of the plugin components](diagrams/component-plugin.png)](diagrams/component-plugin.png)
-
-The plugin is five files. The picture names the first three.
+The plugin is six files. The picture names the first four, and draws `AuthCard.qml` beside them because it is also used on its own.
 
 | Piece | Role |
 | --- | --- |
 | [/mnt/work/projects/auth-cards/plugin/shell.qml](/mnt/work/projects/auth-cards/plugin/shell.qml) | Receives `open`, keeps the open list, writes the FIFO, runs `card-pin`, and owns the overlay. |
-| [/mnt/work/projects/auth-cards/plugin/CardModel.js](/mnt/work/projects/auth-cards/plugin/CardModel.js) | Parses card-v1, cleans text, and decides PIN state. Pure functions. The node tests import it. |
+| [/mnt/work/projects/auth-cards/plugin/CardModel.js](/mnt/work/projects/auth-cards/plugin/CardModel.js) | Parses card-v1, cleans text, keeps the open list, decides PIN state, and words the status line. Pure functions. The node tests import it. |
+| [/mnt/work/projects/auth-cards/plugin/Accent.js](/mnt/work/projects/auth-cards/plugin/Accent.js) | Picks each `look`'s accent from the shell theme. Pure functions. `Card.qml` and the node tests import it. |
 | [/mnt/work/projects/auth-cards/plugin/Card.qml](/mnt/work/projects/auth-cards/plugin/Card.qml) | Binds one parsed card onto the layout. Enter and Escape start here. |
-| [/mnt/work/projects/auth-cards/plugin/AuthCard.qml](/mnt/work/projects/auth-cards/plugin/AuthCard.qml) | Draws the card. Copied from the frozen card layout. `Card.qml` is an `AuthCard`. |
+| [/mnt/work/projects/auth-cards/plugin/AuthCard.qml](/mnt/work/projects/auth-cards/plugin/AuthCard.qml) | Draws the card. The only copy: omarchy-auth-prompts packages this file into its local cards. `Card.qml` is an `AuthCard`. Its Qt tests are `tests/qml/tst_auth_card.qml`. |
 | [/mnt/work/projects/auth-cards/plugin/manifest.json](/mnt/work/projects/auth-cards/plugin/manifest.json) | Id, `panel` kind, `keepLoaded`, entry `shell.qml`. |
 
 `shell.qml` holds `cards` in arrival order. `current` is `cards[0]`, or null. The overlay is a `PanelWindow`, namespace `omarchy-auth-cards`, layer overlay, exclusive keyboard focus, exclusion ignored. It is visible only while `current` is set. A scrim covers the screen. A click focuses the card.
 
-The shell theme enters in one place. `shell.qml` reads `remote-privilege.accent` with default `#e6a23c`, and the polkit background, text, scrim, and menu font. `Card.qml` then picks an accent from `look`. No `look` keeps that passed accent. For `ssh-login`, `preferredSshAccent` chooses in this order. A parsed `ssh-askpass.accent` is preferred first, before any contrast check. If that setting is empty or unreadable, and the polkit accent's saturation is below 0.2, the preferred color is `#3fa7d6`. Otherwise the preferred color is the polkit accent's opposite hue, with saturation at most 0.85 and lightness held from 0.58 to 0.72. `sshAccent` passes that color to `selectAccent`. `selectAccent` keeps it only when its alpha is at least 0.9, its contrast with the background is at least 3, and its distance from the polkit accent is at least 0.28. Otherwise it takes the first later fixed choice that passes those tests, or the best score if none pass. `remote-approval` uses the remote-privilege accent, default `#e6a23c`, moved aside from the polkit accent and the ssh accent by the same `selectAccent` rule. The functions are `accentFor`, `preferredSshAccent`, `sshAccent`, `approvalAccent`, and `selectAccent` in `CardModel.js`. The comment there says the colors are ported so a card keeps the color its old prompt had, and a remote request does not pass for the local pkexec dialog.
+The shell theme enters in one place. `shell.qml` reads `remote-privilege.accent` with default `#e6a23c`, and the polkit background, text, scrim, and menu font. `Card.qml` then picks an accent from `look`. No `look` keeps that passed accent. For `ssh-login`, `preferredSshAccent` chooses in this order. A parsed `ssh-askpass.accent` is preferred first, before any contrast check. If that setting is empty or unreadable, and the polkit accent's saturation is below 0.2, the preferred color is `#3fa7d6`. Otherwise the preferred color is the polkit accent's opposite hue, with saturation at most 0.85 and lightness held from 0.58 to 0.72. `sshAccent` passes that color to `selectAccent`. `selectAccent` keeps it only when its alpha is at least 0.9, its contrast with the background is at least 3, and its distance from the polkit accent is at least 0.28. Otherwise it takes the first later fixed choice that passes those tests, or the best score if none pass. `remote-approval` uses the remote-privilege accent, default `#e6a23c`, moved aside from the polkit accent and the ssh accent by the same `selectAccent` rule. The functions are `accentFor`, `preferredSshAccent`, `sshAccent`, `approvalAccent`, and `selectAccent` in `Accent.js`. The comment there says the colors are ported so a card keeps the color its old prompt had, and a remote request does not pass for the local pkexec dialog.
 
 `Card.qml` shows warning rows on the face as well as under Details. Other rows are only under Details. An observed row is suffixed ` (seen by this seat)`. A reported row is suffixed ` (reported)`. If more cards are open, Details also says how many are waiting. `requestingProcess` is null, and the process line is the fixed text `Requested on the remote host; details below`.
 
@@ -139,13 +112,9 @@ The face icon is the lock, U+F023, only in state `pin`. Every other state uses t
 
 ### Summon, reply, and the front card
 
-[![Show: SHOWN, APPROVE, CANCEL, EXPIRED, CLOSED, and close with no reply](diagrams/sequence-show.svg)](diagrams/sequence-show.svg)
-
-[![PNG of that card show](diagrams/sequence-show.png)](diagrams/sequence-show.png)
+[![One card: SHOWN, APPROVE, CANCEL, EXPIRED, CLOSED, and close with no reply](diagrams/sequence-show.png)](diagrams/sequence-show.svg)
 
 `open` handles the JSON in two steps. `JSON.parse` sits in a `try/catch`. A syntax error, including an empty string, returns at once. The open list does not change, no FIFO line is written, and nothing is logged. `CardModel.parse` runs only after `JSON.parse` succeeds. If it returns `ok: false`, `open` logs `auth-cards: refused payload:` plus `r.error` and returns the same way: no list change and no FIFO line.
-
-[/mnt/work/projects/auth-cards/docs/diagrams/sequence-show.puml](/mnt/work/projects/auth-cards/docs/diagrams/sequence-show.puml) and [/mnt/work/projects/auth-cards/docs/diagrams/sequence-show.svg](/mnt/work/projects/auth-cards/docs/diagrams/sequence-show.svg) draw one failure branch, `not JSON, or parse refuses`, with `cardModel` returning not ok. That drawing is wrong for a syntax error. `shell.qml` never calls `parse` when `JSON.parse` throws. A `CardModel.parse` refusal does return not ok, and it writes no reply. The picture is not changed.
 
 `CardModel.parse` accepts version 1 only. `requestKey` must match `^[A-Za-z0-9_-]{8,64}$`. `action` is `show` or `close`.
 
@@ -174,7 +143,7 @@ The lines are:
 | Line | When |
 | --- | --- |
 | `SHOWN` | Once, when the front card is announced and the panel is visible. |
-| `APPROVE` | Enter on a waiting card. The card stays. The caller moves it on. |
+| `APPROVE` | Enter on a waiting card. The card stays. No caller sends `waiting` today, and remote-approval treats `APPROVE` as a failure. |
 | `CANCEL` | Escape. The owner said no. The front card leaves. The field is cleared first when the card is a PIN card. |
 | `EXPIRED` | `now >= deadlineUnix`, any state. This is not `CANCEL`. |
 | `CLOSED` | The shell hides the plugin. One line for every card still open, announced or not. |
@@ -191,9 +160,7 @@ The shared fixtures cover these shapes: `approval.json`, `approval-host-mismatch
 
 ### PIN
 
-[![PIN: the card-pin fetch and send](diagrams/sequence-pin.svg)](diagrams/sequence-pin.svg)
-
-[![PNG of that PIN summon](diagrams/sequence-pin.png)](diagrams/sequence-pin.png)
+[![A PIN card: the card-pin fetch and send](diagrams/sequence-pin.png)](diagrams/sequence-pin.svg)
 
 A `pin` summon does not show its own title, subtitle, command, rows, or `keyName`. `parse` sets the title to `Security key PIN`, clears subtitle, command, and rows, leaves `keyName` unset, stores `pinSocket`, and sets `pin` to `checking`. `pinTries` omitted becomes `-1`, which the status line does not show. The status line while checking is `Checking this card…`. There is no field and no warning yet.
 
@@ -223,11 +190,9 @@ These are current behavior. They are not fixes, and they are not a decision to c
 
 **A helper that fails to start stays on `Checking this card…`.** `runPin` sets `untrusted` only when `pinCommand` is null or `createObject` fails. A missing binary is neither. The code does not stat the file. `HOME` can still be absolute and free of `..`, so the command is the path under that home. The installed Quickshell is `0.3.2.r7.g2b4501a-8.1`. Its `Process::onErrorOccurred` for `QProcess::FailedToStart` logs `Process failed to start, likely because the binary could not be found`, drops the process, and does not emit `exited` and does not end the stdout stream. `shell.qml` reaches `pinDone` only from `finish`, which requires both. `pin` stays `checking`. The status stays `Checking this card…`. There is no warning and no field. Enter does not submit. Escape still replies `CANCEL`. The deadline still replies `EXPIRED`.
 
-[/mnt/work/projects/auth-cards/docs/diagrams/sequence-pin.puml](/mnt/work/projects/auth-cards/docs/diagrams/sequence-pin.puml) and [/mnt/work/projects/auth-cards/docs/diagrams/sequence-pin.svg](/mnt/work/projects/auth-cards/docs/diagrams/sequence-pin.svg) say the opposite. The branch is `$HOME/.local/lib/remote-approval/card-pin is missing`, and it then says the shell calls `withPin untrusted` and the card shows a warning and no PIN field. That is not what the code does. `untrusted` on this path is only for a null command or a failed `createObject`. A missing file stays on `checking`, with no field and no warning, until Escape or the deadline. The picture is not changed. This section wins.
-
 **A root SSH warning can show before the fetch.** For state `pin`, `parse` keeps `look` and `rootLogin` and drops the summon's title, subtitle, command, rows, and `keyName`. `rootWarning` does not wait for `verified`. A summon with `look` `ssh-login` and `rootLogin` true shows the red box, the ssh accent, and the `SSH` heading while the status is still `Checking this card…`. The box text is the fixed warning, not the summon's title.
 
-**The preview harness leaks `PIN` and `UNTRUSTED`, and it is not installed.** [/mnt/work/projects/auth-cards/tools/preview.sh](/mnt/work/projects/auth-cards/tools/preview.sh) walks `protocol/examples/*.json` in bash sorted-glob order, not raw directory order. `pin-root` sets `PIN` to `0 0 0 0`. `pin` sets `PIN` again and then sets `UNTRUSTED` to 1. Neither is unset. The next examples in that order are `queued.json` and `touch.json`. `shot` types `PIN` whenever it is set, and it passes `AUTH_CARDS_STUB_UNTRUSTED` from `UNTRUSTED`. `queued` therefore also gets those digits and, because its key is Escape, an extra shot after Escape. `touch` gets the digits and a typed shot. Non-pin examples do not start the stub, so `UNTRUSTED` does not change their card text. The harness is a separate program. [/mnt/work/projects/auth-cards/tools/preview/shell.qml](/mnt/work/projects/auth-cards/tools/preview/shell.qml) says it is not installed, and it substitutes `AUTH_CARDS_PIN_HELPER` only in that harness. [/mnt/work/projects/auth-cards/tools/preview/card-pin-stub](/mnt/work/projects/auth-cards/tools/preview/card-pin-stub) says it is never installed. The plugin does not read `AUTH_CARDS_PIN_HELPER`. The seat installer links the plugin directory given to `--cards-plugin`. It does not install this harness.
+**The preview harness is not installed.** [tools/preview.sh](../tools/preview.sh) shoots every example in `gui-sandbox`. Each `PIN=… shot` and `UNTRUSTED=1 shot` assignment lasts only for that call, so later examples get no typed digits. A run on 2026-12-01 made no `queued-typed.png` or `touch-typed.png`. The 2026-11-25 draft said the opposite. [tools/preview/shell.qml](../tools/preview/shell.qml) substitutes `AUTH_CARDS_PIN_HELPER`, the stub [tools/preview/card-pin-stub](../tools/preview/card-pin-stub), only in that harness. The plugin does not read that variable.
 
 ### Where the earlier plan and the code differ
 
@@ -237,12 +202,13 @@ The section and the code agree that this repo owns the card layout, one Quickshe
 
 They differ on the following. The code is what runs.
 
+- **Seat card states in use.** `seat-agent-proxy` sends only `touch`, `busy`, `pin`, and `error`. `queued`, `waiting`, and `cancelled` have no caller.
 - **States.** The section lists `queued`, `waiting`, `touch`, `busy`, `error`, and `cancelled`. `CardModel.js` and the schema also include `pin`. The fixtures `pin.json` and `pin-root.json` use it.
 - **Row kinds.** The section says each row is marked trusted, reported, or observed. The schema and `KINDS` also include `warning`. `Card.qml` shows warning rows on the face.
 - **Reply spelling.** The section writes shown, approve, cancel, expired, and closed in lowercase. The plugin writes `SHOWN`, `APPROVE`, `CANCEL`, `EXPIRED`, and `CLOSED`.
 - **Payload.** The section lists title, optional subtitle and command, rows, state, deadline, and a reply path. A `show` in the schema also requires `version` 1, `action`, and `requestKey`, and it may include `heldBy`, `keyName`, `look`, `rootLogin`, and, for `pin`, `pinSocket` and `pinTries`. A `close` payload is only `version`, `action`, and `requestKey`, and it writes no FIFO line. The section does not mention `close` or the PIN fields.
-- **Theme.** The section says the module defines a small theme interface and generic rows instead of the polkit-specific properties on the frozen `AuthCard.qml`. `shell.qml` is that interface, and `Card.qml` passes generic rows. `AuthCard.qml` is still the copy. Its header says it was copied from `omarchy-auth-prompts/auth-ui/AuthCard.qml` on 2026-11-23. It still defaults colors from `Color.polkit` and still knows how to build process rows. `Card.qml` passes `requestingProcess` null, so those rows are not filled from a summon.
-- **What is tested.** The section says the schema has a contract test here and in `card-client`. This repo's check is `just check`: `node plugin/test-card-model.js` and `qmllint`. The node test parses every example and checks the model. It does not run a JSON Schema validator. `card-client`'s `tests/contract.rs` compares built payloads with `approval.json`, `touch.json`, `busy.json`, `close.json`, `pin.json`, and `pin-root.json` only. It does not load `queued.json` or `approval-host-mismatch.json`. `CardModel.parse` is the checker the plugin runs, and it is looser than the schema in the ways listed under "Summon, reply, and the front card".
+- **Theme.** The section says the module defines a small theme interface and generic rows instead of the polkit-specific properties on the frozen `AuthCard.qml`. `shell.qml` is that interface, and `Card.qml` passes generic rows. `AuthCard.qml` is no longer a copy: since 2026-12-01 it is the only card, and omarchy-auth-prompts packages it. It still defaults colors from `Color.polkit` and still builds process rows for the local polkit card. `Card.qml` passes `requestingProcess` null, so those rows stay empty on a seat card.
+- **What is tested.** The section says the schema has a contract test here and in `card-client`. This repo's check is `just check`: `node plugin/test-card-model.js` (202 checks of `CardModel.js` and `Accent.js`), the 16 Qt tests of `AuthCard.qml` in `tests/qml`, and `qmllint`. The node test parses every example. It does not run a JSON Schema validator. `card-client`'s `tests/contract.rs` compares built payloads with `approval.json`, `touch.json`, `busy.json`, `close.json`, `pin.json`, and `pin-root.json` only. `shell.qml` and `Card.qml` have no test. The gaps are listed in [docs/open-items.md](open-items.md).
 
 ## API / Interface Changes
 
@@ -290,8 +256,6 @@ Until a fetch verifies the card, the summon's title, subtitle, command, rows, an
 
 A missing `card-pin` binary does not take the `untrusted` path. Severity: the card can sit on `Checking this card…` with no field until Escape or the deadline. Quickshell logs the failed start. The plugin does not turn that into the warning.
 
-The preview leak does not affect a seat. The harness is not installed. Severity is limited to later shots in one `preview.sh` run.
-
 ## Observability
 
 The plugin logs a `CardModel.parse` refusal with `console.warn` and `r.error`, the text `auth-cards: refused payload:`. A JSON syntax error returns before that log and leaves no plugin line. The plugin does not log `SHOWN`, `APPROVE`, `CANCEL`, `EXPIRED`, `CLOSED`, or the PIN. A helper that fails to start is logged by Quickshell, not by `pinDone`, because `pinDone` does not run. Quickshell's line is `Process failed to start, likely because the binary could not be found`.
@@ -306,13 +270,11 @@ The plugin is already implemented and the commit above is already pushed. There 
 
 `keepLoaded` means the running shell keeps the plugin it loaded. A save to the files does not update that process. The repo rule is to test in `gui-sandbox`, and to apply with `omarchy-restart-shell` only when no `pkexec` is in flight.
 
-The check in this repo is `just check`. That runs `node plugin/test-card-model.js` and `qmllint` on the plugin QML. It does not start the shell and it does not run `card-pin`.
+The check in this repo is `just check`. That runs `node plugin/test-card-model.js`, the Qt tests in `tests/qml` offscreen with `qs.*` stubs, and `qmllint` on the plugin QML. It does not start the shell and it does not run `card-pin`.
 
-The seat installer links the plugin directory passed as `--cards-plugin` to `~/.config/omarchy/plugins/remote-approval.auth-cards` and enables that id. It also installs `card-pin` under `~/.local/lib/remote-approval/`. Rolling back a plugin change means restoring that linked directory and restarting the shell with no `pkexec` in flight. The plugin has no second switch inside `open`.
+The pictures [sequence-install.svg](diagrams/sequence-install.svg) and [deployment-machines.svg](diagrams/deployment-machines.svg) show both install paths and what each host runs. The seat installer links the plugin directory passed as `--cards-plugin` to `~/.config/omarchy/plugins/remote-approval.auth-cards` and enables that id. It also installs `card-pin` under `~/.local/lib/remote-approval/`. Rolling back a plugin change means restoring that linked directory and restarting the shell with no `pkexec` in flight. On main the link points at the primary checkout, so an uncommitted edit there is live after the next restart. omarchy-auth-prompts copies `AuthCard.qml` into an immutable release named `-card-<digest>`, so the local cards change only on its next install. The plugin has no second switch inside `open`.
 
 `tools/preview.sh` is a screenshot harness for `gui-sandbox`. It is not part of that install.
-
-The pictures this document links are untracked local files. They are not on the pushed commit. Publishing them would be a separate commit the owner has not asked for. They also still contain the phrases this walkthrough marks as wrong: `not JSON, or parse refuses` as a `cardModel` failure, `$HOME/.local/lib/remote-approval/card-pin is missing` leading to `withPin untrusted`, `Enter on waiting or PIN`, and `Enter submits waiting or a PIN`. They stay untracked until those drawings match the code. This plan does not edit them.
 
 ## Key Decisions
 
@@ -354,29 +316,15 @@ Should a helper that fails to start become `untrusted`? The code does that when 
 
 ## References
 
-- [/mnt/work/projects/auth-cards/docs/diagrams/README.md](/mnt/work/projects/auth-cards/docs/diagrams/README.md)
-- [/mnt/work/projects/auth-cards/docs/diagrams/context.puml](/mnt/work/projects/auth-cards/docs/diagrams/context.puml)
-- [/mnt/work/projects/auth-cards/docs/diagrams/context.svg](/mnt/work/projects/auth-cards/docs/diagrams/context.svg)
-- [/mnt/work/projects/auth-cards/docs/diagrams/component-plugin.puml](/mnt/work/projects/auth-cards/docs/diagrams/component-plugin.puml)
-- [/mnt/work/projects/auth-cards/docs/diagrams/component-plugin.svg](/mnt/work/projects/auth-cards/docs/diagrams/component-plugin.svg)
-- [/mnt/work/projects/auth-cards/docs/diagrams/sequence-show.puml](/mnt/work/projects/auth-cards/docs/diagrams/sequence-show.puml)
-- [/mnt/work/projects/auth-cards/docs/diagrams/sequence-show.svg](/mnt/work/projects/auth-cards/docs/diagrams/sequence-show.svg)
-- [/mnt/work/projects/auth-cards/docs/diagrams/sequence-pin.puml](/mnt/work/projects/auth-cards/docs/diagrams/sequence-pin.puml)
-- [/mnt/work/projects/auth-cards/docs/diagrams/sequence-pin.svg](/mnt/work/projects/auth-cards/docs/diagrams/sequence-pin.svg)
-- [/mnt/work/projects/auth-cards/protocol/card-v1.schema.json](/mnt/work/projects/auth-cards/protocol/card-v1.schema.json)
-- [/mnt/work/projects/auth-cards/protocol/examples/](/mnt/work/projects/auth-cards/protocol/examples/)
-- [/mnt/work/projects/auth-cards/plugin/shell.qml](/mnt/work/projects/auth-cards/plugin/shell.qml)
-- [/mnt/work/projects/auth-cards/plugin/CardModel.js](/mnt/work/projects/auth-cards/plugin/CardModel.js)
-- [/mnt/work/projects/auth-cards/plugin/Card.qml](/mnt/work/projects/auth-cards/plugin/Card.qml)
-- [/mnt/work/projects/auth-cards/plugin/AuthCard.qml](/mnt/work/projects/auth-cards/plugin/AuthCard.qml)
-- [/mnt/work/projects/auth-cards/plugin/manifest.json](/mnt/work/projects/auth-cards/plugin/manifest.json)
+- [docs/diagrams/README.md](diagrams/README.md), the picture index
+- [docs/open-items.md](open-items.md), open items and gaps
+- [protocol/card-v1.schema.json](../protocol/card-v1.schema.json) and [protocol/examples/](../protocol/examples/)
+- [plugin/](../plugin/): `shell.qml`, `CardModel.js`, `Accent.js`, `Card.qml`, `AuthCard.qml`, `manifest.json`
 - [/mnt/work/projects/omarchy-auth-prompts/docs/specs/2026-11-22-remote-approval-design.md](/mnt/work/projects/omarchy-auth-prompts/docs/specs/2026-11-22-remote-approval-design.md), section `auth-cards`
-- Boundary checked, not changed: [/mnt/work/projects/remote-approval/crates/card-client/src/lib.rs](/mnt/work/projects/remote-approval/crates/card-client/src/lib.rs) and [/mnt/work/projects/remote-approval/crates/card-pin/src/lib.rs](/mnt/work/projects/remote-approval/crates/card-pin/src/lib.rs)
+- [/mnt/work/projects/omarchy-auth-prompts/docs/architecture/three-repositories.md](/mnt/work/projects/omarchy-auth-prompts/docs/architecture/three-repositories.md) and [authentication-ui.md](/mnt/work/projects/omarchy-auth-prompts/docs/architecture/authentication-ui.md)
+- [/mnt/work/projects/remote-approval/docs/architecture.md](/mnt/work/projects/remote-approval/docs/architecture.md)
+- Boundary code read, not changed: [/mnt/work/projects/remote-approval/crates/card-client/src/lib.rs](/mnt/work/projects/remote-approval/crates/card-client/src/lib.rs) and [/mnt/work/projects/remote-approval/crates/card-pin/src/lib.rs](/mnt/work/projects/remote-approval/crates/card-pin/src/lib.rs)
 
 ## PR Plan
 
-No code increment is scheduled.
-
-The plugin and the protocol are already on `master` at `5d842bd0b09920e6d0598f45248c358cd2a13613` and that commit is already pushed. The gaps in "What the code does today" are current behavior. The earlier plan's differences are not a decision to change the code. The open questions are unanswered, so a patch would be a new product choice this tree does not make. There is nothing independently reviewable to queue until those questions are answered.
-
-`docs/` is untracked local work, including the pictures linked above. The owner has not asked to commit or push it. This plan does not include that commit. It also does not include a picture edit. The sequence and context drawings still disagree with the code in the phrases named under Rollout. Committing `docs/` as it stands would publish those wrong phrases.
+No code change is scheduled by this document. The fixes and decisions still open are numbered in [docs/open-items.md](open-items.md). The open questions above need the owner's answer before a patch.

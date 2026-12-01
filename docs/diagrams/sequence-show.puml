@@ -1,49 +1,52 @@
 @startuml
+' One card from summon to reply. Sources: plugin/shell.qml open(), announce(), answer(), close(),
+' reply(), the 500 ms Timer; plugin/CardModel.js parse(), upsert(), toAnnounce(), sweep().
+' Checked 2026-12-01.
 !include <C4/C4_Sequence>
 !include names.puml
 
-System_Ext(cardClient, $cardClientLabel, "remote-approval")
+System_Ext(card_client, $cardClientLabel, "remote-approval")
 Component(shell, $shellLabel, "Quickshell QML", "UI")
-Component(cardModel, $cardModelLabel, "JavaScript", "card-v1")
+Component(card_model, $cardModelLabel, "JavaScript", "card-v1")
 Component(card, $cardLabel, "QML", "UI")
-Person(person, $personLabel, "At the seat")
+Person(owner, $ownerLabel, "At the seat")
 
-cardClient -> shell : show JSON
-shell -> cardModel : parse
-alt not JSON, or parse refuses
-  cardModel --> shell : not ok
-  note right of shell : No reply is written.
-else card accepted
-  cardModel --> shell : card
-  shell -> cardModel : upsert
-  shell -> card : show the front card
-  opt panel is visible and this card is not yet announced
-    shell --> cardClient : SHOWN
-  end
-  loop every 500 ms while a card is open
-    shell -> cardModel : sweep(now)
-  end
-  alt Enter, and the state is waiting
-    person -> card : Enter
-    card -> shell : submit
-    shell --> cardClient : APPROVE
-    note right of shell : The card stays. The caller moves it on.
-  else Escape
-    person -> card : Escape
-    card -> shell : cancel
-    shell --> cardClient : CANCEL
-    note right of shell : The front card leaves. The next card gets SHOWN.
-  else now is at or past deadlineUnix, any state
-    shell --> cardClient : EXPIRED
-    note right of shell : That card leaves. EXPIRED is not CANCEL.
-  else the shell hides the plugin
-    shell --> cardClient : CLOSED
-    note right of shell : One CLOSED line for every open card.
+card_client -> shell : open(show JSON)
+alt JSON.parse throws
+  note right of shell : returns at once: no log, no reply
+else JSON is valid
+  shell -> card_model : parse
+  alt parse refuses
+    card_model --> shell : ok false, error
+    note right of shell : console.warn "auth-cards: refused payload:"\nno reply
+  else card accepted
+    card_model --> shell : card
+    shell -> card_model : upsert (same requestKey replaces in place)
+    shell -> card : show the front card
+    opt panel visible and the front card not yet announced
+      shell --> card_client : SHOWN
+    end
+    loop every 500 ms while a card is open
+      shell -> card_model : sweep(now)
+    end
+    alt Enter on a waiting card (no current caller sends waiting)
+      owner -> card : Enter
+      shell --> card_client : APPROVE
+      note right of shell : the card stays
+    else Escape
+      owner -> card : Escape
+      shell --> card_client : CANCEL
+      note right of shell : the front card leaves; the next is announced
+    else now >= deadlineUnix, any state
+      shell --> card_client : EXPIRED
+    else the shell hides the plugin
+      shell --> card_client : CLOSED, one per open card
+    end
   end
 end
-opt caller withdraws one card
-  cardClient -> shell : close JSON for one requestKey
-  shell -> cardModel : upsert removes that key
-  note right of shell : No FIFO reply for this close.
+opt caller withdraws the card
+  card_client -> shell : open(close JSON)
+  shell -> card_model : upsert removes that key
+  note right of shell : no reply line
 end
 @enduml

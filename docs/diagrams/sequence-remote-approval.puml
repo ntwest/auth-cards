@@ -1,0 +1,45 @@
+@startuml
+' A root request on a target, approved at a seat. Sources: remote-approval docs/architecture.md
+' "Approval" and docs/diagrams/sequence-approval.puml; crates/seat-agent-proxy/src/card.rs
+' (state touch, look remote-approval); crates/card-client/src/lib.rs. Checked 2026-12-01.
+actor "Owner" as owner
+box "Target machine"
+  participant "polkit" as polkit
+  participant "approve-pam" as approve_pam
+end box
+box "Seat machine"
+  participant "seat-agent-proxy\n(card-client)" as proxy
+  participant "Omarchy shell" as omarchy_shell
+  participant "remote-approval.auth-cards" as plugin
+  participant "Security key" as key
+end box
+
+owner -> polkit : pkexec on the target
+polkit -> approve_pam : pam_exec, first auth line
+approve_pam -> proxy : SIGN_REQUEST on the forwarded seat.sock
+proxy -> proxy : classify, take the auth-turn turn, check the seat is unlocked
+proxy -> proxy : create FIFO cards/r.<requestKey>
+proxy -> omarchy_shell : omarchy-shell shell summon remote-approval.auth-cards {show, touch, look remote-approval}
+omarchy_shell -> plugin : open(payload)
+plugin --> proxy : SHOWN
+proxy -> key : sign (libfido2), only after SHOWN
+alt owner touches
+  owner -> key : touch
+  key --> proxy : signature with user presence
+  proxy -> omarchy_shell : summon {close}
+  proxy --> approve_pam : SIGN_RESPONSE
+  approve_pam -> approve_pam : trust checks key, touch flag, challenge
+  approve_pam --> polkit : success
+else Escape
+  owner -> plugin : Escape
+  plugin --> proxy : CANCEL
+  proxy --> approve_pam : REFUSED_BY_OWNER (28), or FAILURE (5) with under 1.5 s left
+else the card's deadline
+  plugin --> proxy : EXPIRED
+  proxy --> approve_pam : FAILURE (5)
+end
+opt a cancelled sign still holds the key
+  proxy -> omarchy_shell : summon {show, busy, heldBy}
+  note right of plugin : "Key held by the cancelled request…"
+end
+@enduml

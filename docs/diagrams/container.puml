@@ -1,0 +1,34 @@
+@startuml
+' Sources: plugin/manifest.json, plugin/*.qml, protocol/, tools/preview.sh; omarchy-auth-prompts
+' install.py; remote-approval crates/remote-approval-install/src/seat.rs. Checked 2026-12-01.
+!include <C4/C4_Container>
+!include names.puml
+
+Person(owner, $ownerLabel, "At the seat")
+System_Ext(card_client, $cardClientLabel, "Rust crate in remote-approval, used by seat-agent-proxy")
+System_Ext(card_pin, $cardPinLabel, "Rust program in remote-approval, $HOME/.local/lib/remote-approval/card-pin")
+System_Ext(omarchy_shell, $omarchyShellLabel, "Quickshell")
+System_Ext(polkit_card, $polkitCardLabel, "QML in omarchy-auth-prompts. Local pkexec")
+System_Ext(askpass_card, $askpassCardLabel, "QML in omarchy-auth-prompts. SSH askpass")
+
+System_Boundary(auth_cards, $authCardsLabel, $link="context.svg") {
+  Container(panel_plugin, $panelPluginLabel, "Quickshell panel plugin, keepLoaded", "UI. shell.qml, Card.qml, CardModel.js, Accent.js", $link="component-panel_plugin.svg")
+  Container(auth_card, $authCardLabel, "QML component", "UI. Draws one card. No protocol, no secrets kept")
+  Container(card_protocol, $cardProtocolLabel, "JSON Schema and examples", "protocol/card-v1.schema.json and protocol/examples/")
+  Container(preview, $previewLabel, "bash and Quickshell in gui-sandbox", "UI. tools/preview.sh, never installed")
+}
+
+Rel(card_client, omarchy_shell, "summon", "card-v1 JSON")
+Rel(omarchy_shell, panel_plugin, "open(payload)")
+Rel(panel_plugin, card_client, "SHOWN, APPROVE, CANCEL, EXPIRED, CLOSED", "FIFO line")
+Rel(panel_plugin, card_pin, "fetch or send", "argv; PIN on stdin")
+Rel(panel_plugin, auth_card, "Card.qml is an AuthCard")
+Rel(polkit_card, auth_card, "packaged copy", "install.py --auth-card")
+Rel(askpass_card, auth_card, "packaged copy", "install.py --auth-card")
+Rel(card_client, card_protocol, "contract test", "6 of 8 examples")
+Rel(panel_plugin, card_protocol, "parses", "node test reads all 8")
+Rel(preview, panel_plugin, "copies files into a stage")
+Rel(owner, auth_card, "Enter, Escape, Details")
+
+SHOW_LEGEND()
+@enduml

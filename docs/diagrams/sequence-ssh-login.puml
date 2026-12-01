@@ -1,0 +1,43 @@
+@startuml
+' An SSH login from the seat with a touch key, and the PIN branch. Sources: remote-approval
+' docs/architecture.md "Onward login and the seat's own ssh" and "PIN before the touch";
+' crates/remote-approval-install/src/seat.rs ssh_block (IdentityAgent local.sock, Tag no-auth-turn);
+' crates/seat-agent-proxy/src/conn/pin_flow.rs and card_wait.rs; plugin/shell.qml runPin.
+' Checked 2026-12-01.
+actor "Owner" as owner
+participant "ssh on the seat" as ssh
+participant "seat-agent-proxy\n(card-client)" as proxy
+participant "remote-approval.auth-cards" as plugin
+participant "card-pin" as card_pin
+participant "Security key" as key
+
+owner -> ssh : ssh <host>
+note right of ssh : the managed Host block sets IdentityAgent local.sock\nand Tag no-auth-turn: the proxy takes the turn, not ssh's gate
+ssh -> proxy : SIGN_REQUEST on local.sock
+proxy -> proxy : verify the caller, map the host, take the auth-turn turn
+alt the key needs a PIN (verify-required)
+  proxy -> plugin : summon {show, pin, pinSocket, look ssh-login}
+  plugin --> proxy : SHOWN (front card only)
+  plugin -> card_pin : fetch pinSocket
+  card_pin -> proxy : FETCH on the pin socket
+  proxy --> card_pin : card text
+  card_pin --> plugin : JSON text, exit 0
+  owner -> plugin : PIN, Enter
+  plugin -> card_pin : send pinSocket, PIN on stdin
+  card_pin -> proxy : PIN
+  proxy -> key : check_pin, no touch
+  alt wrong PIN, tries left
+    proxy -> plugin : summon {show, pin, new pinSocket, pinTries}
+  else right PIN
+    proxy -> plugin : summon {show, touch} (same requestKey)
+  end
+else touch-only key
+  proxy -> plugin : summon {show, touch, look ssh-login}
+  plugin --> proxy : SHOWN
+end
+proxy -> key : sign (libfido2)
+owner -> key : touch
+key --> proxy : signature
+proxy -> plugin : summon {close}
+proxy --> ssh : SIGN_RESPONSE
+@enduml

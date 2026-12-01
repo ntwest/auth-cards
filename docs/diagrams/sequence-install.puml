@@ -1,0 +1,28 @@
+@startuml
+' How a card change reaches each host. Sources: omarchy-auth-prompts install.py (--auth-card,
+' release suffix -card-<digest>) and docs/architecture/authentication-ui.md (hosts without a
+' checkout copy the card from main); remote-approval crates/remote-approval-install/src/seat.rs
+' (symlinks --cards-plugin into ~/.config/omarchy/plugins/remote-approval.auth-cards and adds it to
+' shell.json); AGENTS.md (keepLoaded; restart only with no pkexec in flight); shared facts
+' remote-approval-seat-install-20261125 and auth-prompts-release-5b8b864-20261201.
+actor "Developer or agent" as dev
+participant "auth-cards checkout\n/mnt/work/projects/auth-cards" as repo
+participant "remote-approval-install\n--role seat" as ra_install
+participant "omarchy-auth-prompts\ninstall.py" as ap_install
+participant "Omarchy shell" as omarchy_shell
+participant "Other hosts\n(Legion, Asus, basement)" as hosts
+
+dev -> repo : commit to master (just check passes)
+== Panel plugin, on a seat ==
+dev -> ra_install : install ~--role seat ~--cards-plugin <checkout>/plugin
+ra_install -> omarchy_shell : symlink ~~/.config/omarchy/plugins/remote-approval.auth-cards\nand enable it in shell.json
+note right of repo : on main the link points at the primary checkout's working tree:\nevery later commit there is live after the next shell restart
+dev -> omarchy_shell : omarchy-restart-shell, only with no pkexec in flight
+== Local polkit and askpass cards ==
+dev -> ap_install : install --auth-card <checkout>/plugin/AuthCard.qml
+ap_install -> ap_install : copy into an immutable release named <commit>-card-<sha256[:12]>
+ap_install -> omarchy_shell : activate; restart the shell
+dev -> hosts : copy AuthCard.qml from main, or a git bundle of auth-prompts
+hosts -> hosts : install.py --auth-card <copy>; restart the shell
+note right of hosts : no pinning: each host keeps the card bytes it was given\nuntil the next install
+@enduml

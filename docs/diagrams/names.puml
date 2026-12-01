@@ -1,17 +1,45 @@
-' person | Owner | | Person |
-' authCards | auth-cards | Quickshell panel plugin | System |
-' cardClient | card-client | Rust crate in remote-approval | System_Ext |
-' cardPin | card-pin | program in remote-approval | System_Ext |
-' plugin | plugin | Quickshell | Container | UI
+' Registry. One line per thing: alias | label | technology | kind | API or UI.
+' Aliases of things in remote-approval match that repo's docs/diagrams/names.puml.
+' owner | Owner | | Person |
+' auth_cards | auth-cards | Quickshell QML | System | UI
+' panel_plugin | remote-approval.auth-cards panel plugin | Quickshell QML | Container | UI
+' auth_card | AuthCard.qml | QML component | Container | UI
+' card_protocol | card-v1 protocol | JSON Schema and examples | Container |
+' preview | preview harness | bash and Quickshell | Container | UI
 ' shell | shell.qml | Quickshell QML | Component | UI
-' cardModel | CardModel.js | JavaScript | Component |
+' card_model | CardModel.js | JavaScript | Component |
+' accent | Accent.js | JavaScript | Component |
 ' card | Card.qml | QML | Component | UI
+' omarchy_shell | Omarchy shell | Quickshell | System_Ext | UI
+' auth_prompts | omarchy-auth-prompts | Python, QML | System_Ext | UI
+' polkit_card | ntw.polkit plugin | QML, in omarchy-auth-prompts | System_Ext | UI
+' askpass_card | ntw.ssh-askpass plugin | QML, in omarchy-auth-prompts | System_Ext | UI
+' auth_turn | auth-turn | Python, in omarchy-auth-prompts | System_Ext |
+' remote_approval | remote-approval | Rust | System_Ext |
+' seat_agent_proxy | seat-agent-proxy | Rust, in remote-approval | System_Ext |
+' card_client | card-client | Rust crate, in remote-approval | System_Ext |
+' card_pin | card-pin | Rust, in remote-approval | System_Ext |
+' approve_pam | approve-pam | Rust, in remote-approval | System_Ext |
+' security_key | Security key | FIDO2 | System_Ext |
 
-!$personLabel = "Owner"
+!$ownerLabel = "Owner"
 !$authCardsLabel = "auth-cards"
-!$cardClientLabel = "card-client"
-!$cardPinLabel = "card-pin"
-!$pluginLabel = "plugin"
+!$panelPluginLabel = "remote-approval.auth-cards"
+!$authCardLabel = "AuthCard.qml"
+!$cardProtocolLabel = "card-v1 protocol"
+!$previewLabel = "preview harness"
 !$shellLabel = "shell.qml"
 !$cardModelLabel = "CardModel.js"
+!$accentLabel = "Accent.js"
 !$cardLabel = "Card.qml"
+!$omarchyShellLabel = "Omarchy shell"
+!$authPromptsLabel = "omarchy-auth-prompts"
+!$polkitCardLabel = "ntw.polkit plugin"
+!$askpassCardLabel = "ntw.ssh-askpass plugin"
+!$authTurnLabel = "auth-turn"
+!$remoteApprovalLabel = "remote-approval"
+!$seatAgentProxyLabel = "seat-agent-proxy"
+!$cardClientLabel = "card-client"
+!$cardPinLabel = "card-pin"
+!$approvePamLabel = "approve-pam"
+!$securityKeyLabel = "Security key"

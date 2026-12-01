@@ -1,0 +1,28 @@
+@startuml
+' What auth-cards code runs on each machine, as last recorded. Sources: shared facts
+' remote-approval-seat-install-20261125, asus-ssh-seat-to-main-live-20261129,
+' laptop-local-auth-cards-live-20261129, auth-prompts-release-5b8b864-20261201; omarchy-auth-prompts
+' docs/architecture/authentication-ui.md. Not checked live in this review: no host was touched.
+!include <C4/C4_Deployment>
+!include names.puml
+LAYOUT_LEFT_RIGHT()
+
+Deployment_Node(main, "omarchy-main", "Arch, Hyprland. Seat and target") {
+  Container(main_plugin, "panel plugin", "symlink", "-> /mnt/work/projects/auth-cards/plugin, the live working tree")
+  Container(main_card, "local cards", "auth-prompts 5b8b864", "card digest 1de1164ec912")
+}
+Deployment_Node(asus, "Asus (omarchy-asus-l203m)", "Seat for SSH logins, target") {
+  Container(asus_plugin, "panel plugin", "copy", "auth-cards dda73d2, remote-approval c64b370")
+  Container(asus_card, "local cards", "auth-prompts 5b8b864", "card digest 1de1164ec912")
+}
+Deployment_Node(legion, "Legion (omarchy-legion-laptop)", "Target; seat role not recorded") {
+  Container(legion_card, "local cards", "auth-prompts 5b8b864", "card digest 1de1164ec912")
+}
+Deployment_Node(basement, "basement (omarchy-basement)", "Target") {
+  Container(basement_card, "local cards", "auth-prompts 5b8b864", "release has no card marker")
+}
+
+Rel(main_plugin, legion, "approves root on, signs SSH logins to", "forwarded agent socket")
+Rel(main_plugin, basement, "approves root on", "forwarded agent socket")
+Rel(asus_plugin, main, "signs SSH logins to", "local.sock")
+@enduml

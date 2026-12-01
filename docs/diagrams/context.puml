@@ -1,16 +1,27 @@
 @startuml
+' Sources: AGENTS.md; omarchy-auth-prompts install.py (--auth-card) and docs/architecture/
+' three-repositories.md; remote-approval crates/card-client/src/lib.rs, crates/card-pin/src/lib.rs,
+' crates/remote-approval-install/src/seat.rs (symlinks --cards-plugin). Checked 2026-12-01.
 !include <C4/C4_Context>
 !include names.puml
+LAYOUT_TOP_DOWN()
 
-Person(person, $personLabel, "Approves or cancels at the seat")
-System(authCards, $authCardsLabel, "Panel plugin and the card-v1 protocol", $link="component-plugin.svg")
-System_Ext(cardClient, $cardClientLabel, "crate card-client in remote-approval")
-System_Ext(cardPin, $cardPinLabel, "program card-pin in remote-approval")
+Person(owner, $ownerLabel, "At the seat: reads the card, touches the key, Enter or Escape")
+System(auth_cards, $authCardsLabel, "The one authentication card, the panel plugin that hosts it, and the card-v1 protocol", $link="container.svg")
 
-Rel(person, authCards, "Answers the front card", "Enter on waiting or PIN; Escape always")
-Rel(cardClient, authCards, "Summons a card", "card-v1 JSON")
-Rel(authCards, cardClient, "Replies once per outcome", "one line on the caller's FIFO")
-Rel(authCards, cardPin, "Fetches card text and sends a PIN", "argv and stdin")
+System_Ext(remote_approval, $remoteApprovalLabel, "Rust. seat-agent-proxy summons cards through card-client; card-pin fetches PIN text; remote-approval-install links the plugin")
+System_Ext(auth_prompts, $authPromptsLabel, "Local polkit and SSH askpass plugins, auth-turn queue, install.py")
+System_Ext(omarchy_shell, $omarchyShellLabel, "Quickshell. Loads plugins, delivers a summon to open()")
+System_Ext(security_key, $securityKeyLabel, "FIDO2. Never opened by auth-cards")
+
+Rel(owner, auth_cards, "Answers the front card", "Escape; Enter on a verified PIN field")
+Rel(remote_approval, omarchy_shell, "Summons a card", "omarchy-shell shell summon, card-v1 JSON")
+Rel(omarchy_shell, auth_cards, "Calls open(payload)")
+Rel(auth_cards, remote_approval, "Replies", "one line on the caller's FIFO; runs card-pin")
+Rel(auth_prompts, auth_cards, "Copies AuthCard.qml into its releases", "install.py --auth-card")
+Rel(owner, security_key, "Touches")
+Rel(remote_approval, security_key, "Signs", "libfido2")
+Rel(auth_prompts, security_key, "pam_u2f, ssh-sk", "via polkit and ssh")
 
 SHOW_LEGEND()
 @enduml
