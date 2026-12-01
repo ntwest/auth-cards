@@ -18,19 +18,21 @@
     "exceptions": {},
     "fork-or-upstream": {},
     "functions": {
+      "plugin/AuthCard.qml::space": {
+        "accepted": "2026-12-01",
+        "reason": "lizard has no QML grammar and reads the Column after Style.space(12) at line 186 as one 257-line function",
+        "value": 28
+      },
       "plugin/CardModel.js::(anonymous)": {
         "value": 20
-      },
-      "plugin/CardModel.js::parse": {
-        "value": 43
-      },
-      "plugin/CardModel.js::stateText": {
-        "value": 24
       }
     },
     "module-capability": {},
     "module-cluster": {
-      "plugin::clusters": {
+      "card-host::clusters": {
+        "value": 0
+      },
+      "card::clusters": {
         "value": 0
       },
       "tools::clusters": {
@@ -85,9 +87,6 @@
     "smell-todo-without-owner": {},
     "smell-too-many-parameters": {},
     "smell-too-many-returns": {
-      "plugin/CardModel.js::parse": {
-        "value": 1
-      },
       "plugin/CardModel.js::stateText": {
         "value": 1
       }

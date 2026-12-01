@@ -18,11 +18,20 @@ budget_lines = 367
 reason = "Set 2026-11-25 before the first commit: current size plus 15% after the model test was counted here. Owner to review."
 
 [[module]]
-name = "plugin"
+name = "card"
+paths = ["plugin/AuthCard.qml"]
+budget_lines = 619
+reason = "Split from plugin 2026-12-01 by job: AuthCard.qml is the one card omarchy-auth-prompts also packages. 538 lines plus 15%; card and card-host together keep plugin's 1366. Owner to review."
+owns = "Draws one authentication card (title, command, status, key icon, secret field, Details, Enter and Escape) for any caller. Presentation only: the caller decides what the card asks and what a submit or cancel means."
+capabilities = []
+consumers = []
+
+[[module]]
+name = "card-host"
 paths = ["plugin/**"]
-budget_lines = 1366
-reason = "Set 2026-11-25 before the first commit: current size plus 15% after QML joined the source set. Owner to review."
-owns = ""
+budget_lines = 747
+reason = "Split from plugin 2026-12-01 by job: the panel plugin that hosts the card. Takes the rest of plugin's 1366 after card's 619. Owner to review."
+owns = "Runs the remote-approval.auth-cards panel plugin: checks each card-v1 summon, keeps the open cards in order, picks each look's accent, runs the fixed card-pin helper, and writes one reply line to the caller's FIFO."
 capabilities = []
 consumers = []
 
@@ -31,7 +40,7 @@ name = "tools"
 paths = ["tools/**"]
 budget_lines = 152
 reason = "Set 2026-11-25 before the first commit: current size plus 15% after preview QML joined the source set. Owner to review."
-owns = ""
+owns = "Screenshots every protocol example on the real card in gui-sandbox, with a stand-in card-pin. A developer tool: never installed on a seat."
 capabilities = []
 consumers = []
 
