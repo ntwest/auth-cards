@@ -2,8 +2,9 @@
 
 The shared look and feel for authentication cards on the Omarchy machines: one Omarchy shell
 `panel` plugin (`remote-approval.auth-cards`) that shows cards, and the display protocol that summons them.
-It knows nothing about PAM, SSH or keys. Its one consumer so far is `seat-agent-proxy` in
-`/mnt/work/projects/remote-approval` (crate `card-client`). Design:
+It knows nothing about PAM, SSH or keys. Its consumers are `seat-agent-proxy` in
+`/mnt/work/projects/remote-approval` (crate `card-client`) and omarchy-auth-prompts, whose installer
+packages `plugin/AuthCard.qml` into the local polkit and SSH askpass plugins. Design:
 `/mnt/work/projects/omarchy-auth-prompts/docs/specs/2026-11-22-remote-approval-design.md`,
 section "auth-cards".
 
@@ -19,4 +20,4 @@ section "auth-cards".
 
 ## Gate
 
-    just check    # node model tests, qmllint
+    just check    # node model tests, the card's Qt behavior tests (tests/qml), qmllint

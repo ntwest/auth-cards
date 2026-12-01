@@ -1,5 +1,5 @@
-// Copied from omarchy-auth-prompts/auth-ui/AuthCard.qml (2026-11-23) so every card shares the
-// frozen cards' look; the frozen copy there stays as it is.
+// The one authentication card. omarchy-auth-prompts packages this file into its local polkit and
+// SSH askpass plugins (install.py --auth-card); its own copy was removed on 2026-12-01.
 // Presentation only. The caller owns authentication, secrets after submission and cancellation.
 import QtQuick
 import qs.Commons as Commons
@@ -82,17 +82,11 @@ FocusScope {
     }
     function processRows() {
         var value = processIdentity()
-        var reportedBy = requestingProcess && typeof requestingProcess.reportedBy === "string" ? requestingProcess.reportedBy : ""
-        if (!value) {
-            var unavailable = [{text: root.processUnavailableText}]
-            if (reportedBy) unavailable.push({text: "Reported by: " + reportedBy})
-            return unavailable
-        }
-        var result = [{text: (reportedBy ? "Remote job process: " : "Process: ") + value.program + " (PID " + value.pid + ")"},
+        if (!value) return [{text: root.processUnavailableText}]
+        var result = [{text: "Process: " + value.program + " (PID " + value.pid + ")"},
             {text: "Process start identity: " + value.start}]
-        if (value.requester && !reportedBy) result.push({text: "Started by: " + value.requester})
-        if (reportedBy) result.push({text: "Reported by: " + reportedBy})
-        else if (value.source) result.push({text: "Process details source: " + value.source})
+        if (value.requester) result.push({text: "Started by: " + value.requester})
+        if (value.source) result.push({text: "Process details source: " + value.source})
         return result
     }
     function agentRows() {
