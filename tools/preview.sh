@@ -7,7 +7,7 @@ mkdir -p "$out"
 # Quickshell only imports from its own config folder: run a copy with the plugin files beside it.
 stage=$(mktemp -d "${XDG_RUNTIME_DIR:-/tmp}/auth-cards-preview.XXXXXX")
 trap 'rm -rf "$stage"' EXIT
-cp "$here/tools/preview/shell.qml" "$here/plugin/Card.qml" "$here/plugin/AuthCard.qml" "$here/plugin/CardModel.js" "$stage/"
+cp "$here/tools/preview/shell.qml" "$here/plugin/Card.qml" "$here/plugin/AuthCard.qml" "$here/plugin/CardModel.js" "$here/plugin/Accent.js" "$stage/"
 # The real shell theme module, so the preview uses the live theme.
 cp -r /usr/share/omarchy/shell/Commons "$stage/Commons"
 # shot <example> <png> <details 0|1>

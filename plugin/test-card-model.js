@@ -3,6 +3,7 @@ const assert = require("assert")
 const fs = require("fs")
 const path = require("path")
 const m = require("./CardModel.js")
+const accent = require("./Accent.js")
 let passed = 0
 function check(cond, name) { assert.ok(cond, name); passed++ }
 function eq(a, b, name) { assert.deepStrictEqual(a, b, name); passed++ }
@@ -274,8 +275,8 @@ eq(m.WARNING_ICON, "\uf071", "the glyph is the icon font's fa-warning")
 
 // Accent selection, ported from ntw.ssh-askpass and ntw.privilege-seat. Colours are {r,g,b,a}, 0..1.
 {
-  const hex = c => m.toHex(c)
-  const rgb = h => m.parseColor(h)
+  const hex = c => accent.toHex(c)
+  const rgb = h => accent.parseColor(h)
   eq(rgb("#e68e0d"), {r: 0xe6 / 255, g: 0x8e / 255, b: 0x0d / 255, a: 1}, "parseColor reads #rrggbb")
   eq(rgb("#80ff0000").a, 0x80 / 255, "parseColor reads #aarrggbb as Qt does")
   check(rgb("nonsense") === null && rgb("") === null && rgb(undefined) === null, "parseColor refuses what it cannot read")
@@ -286,34 +287,34 @@ eq(m.WARNING_ICON, "\uf071", "the glyph is the icon font's fa-warning")
   const theme = over => Object.assign({polkitAccent: orange, background: dark, sshOverride: "", approvalPreferred: rgb("#e6a23c")}, over)
 
   // The owner's theme: polkit orange on a dark background. SSH is blue, approval purple.
-  const ssh = m.sshAccent(theme())
+  const ssh = accent.sshAccent(theme())
   check(ssh.b > ssh.r && ssh.b > ssh.g, "ssh on the orange theme is blue: " + hex(ssh))
-  check(m.contrast(ssh, dark) >= 3 && m.colorDistance(ssh, orange) >= 0.28, "and readable and apart from the polkit accent")
-  eq(m.approvalAccent(theme()), {r: 0.67, g: 0.40, b: 0.81, a: 1}, "approval on the orange theme is purple")
-  eq(m.accentFor("ssh-login", theme()), ssh, "accentFor ssh-login")
-  eq(m.accentFor("remote-approval", theme()), m.approvalAccent(theme()), "accentFor remote-approval")
-  check(m.accentFor("", theme()) === null && m.accentFor(undefined, theme()) === null, "no look: no accent chosen")
+  check(accent.contrast(ssh, dark) >= 3 && accent.colorDistance(ssh, orange) >= 0.28, "and readable and apart from the polkit accent")
+  eq(accent.approvalAccent(theme()), {r: 0.67, g: 0.40, b: 0.81, a: 1}, "approval on the orange theme is purple")
+  eq(accent.accentFor("ssh-login", theme()), ssh, "accentFor ssh-login")
+  eq(accent.accentFor("remote-approval", theme()), accent.approvalAccent(theme()), "accentFor remote-approval")
+  check(accent.accentFor("", theme()) === null && accent.accentFor(undefined, theme()) === null, "no look: no accent chosen")
 
   // Opposite hue, lightness held in 0.58..0.72, saturation at most 0.85.
-  const hsl = m.toHsl(m.preferredSshAccent(theme()))
-  check(Math.abs(hsl.h - ((m.toHsl(orange).h + 0.5) % 1)) < 0.002, "preferred ssh accent is the opposite hue")
+  const hsl = accent.toHsl(accent.preferredSshAccent(theme()))
+  check(Math.abs(hsl.h - ((accent.toHsl(orange).h + 0.5) % 1)) < 0.002, "preferred ssh accent is the opposite hue")
   check(hsl.l >= 0.579 && hsl.l <= 0.721 && hsl.s <= 0.851, "within the lightness and saturation bounds")
   // A grey theme gets the fixed blue, and an override wins over the derived hue.
-  eq(hex(m.sshAccent(theme({polkitAccent: rgb("#888888")}))), "#3fa7d6", "grey themes use #3fa7d6")
-  eq(hex(m.sshAccent(theme({sshOverride: rgb("#2ecc71")}))), "#2ecc71", "[ssh-askpass] accent wins when readable")
+  eq(hex(accent.sshAccent(theme({polkitAccent: rgb("#888888")}))), "#3fa7d6", "grey themes use #3fa7d6")
+  eq(hex(accent.sshAccent(theme({sshOverride: rgb("#2ecc71")}))), "#2ecc71", "[ssh-askpass] accent wins when readable")
   // A low-contrast override falls through to the first choice that reads and stays apart.
-  eq(hex(m.sshAccent(theme({sshOverride: rgb("#222233")}))), "#40a6d6", "an unreadable override selects the next choice")
+  eq(hex(accent.sshAccent(theme({sshOverride: rgb("#222233")}))), "#40a6d6", "an unreadable override selects the next choice")
   // An override equal to the polkit accent collides and is replaced.
-  check(hex(m.sshAccent(theme({sshOverride: orange}))) !== hex(orange), "an override colliding with polkit is replaced")
+  check(hex(accent.sshAccent(theme({sshOverride: orange}))) !== hex(orange), "an override colliding with polkit is replaced")
   // The approval accent: its own setting is used when it reads and differs from both.
-  eq(hex(m.approvalAccent(theme({approvalPreferred: rgb("#2ecc71"), polkitAccent: orange}))), "#2ecc71", "[remote-privilege] accent wins when it differs")
+  eq(hex(accent.approvalAccent(theme({approvalPreferred: rgb("#2ecc71"), polkitAccent: orange}))), "#2ecc71", "[remote-privilege] accent wins when it differs")
   // selectAccent: nothing passes -> the best score, never undefined.
-  const best = m.selectAccent(rgb("#000000"), [rgb("#000000")], rgb("#000000"))
+  const best = accent.selectAccent(rgb("#000000"), [rgb("#000000")], rgb("#000000"))
   check(best && typeof best.r === "number", "selectAccent always returns a colour")
   // A polkit accent or background that cannot be read picks nothing (the card keeps its own accent), and never throws.
-  check(m.accentFor("ssh-login", theme({polkitAccent: null})) === null, "no readable polkit accent: no look accent")
-  check(m.accentFor("remote-approval", theme({background: undefined})) === null, "no readable background: no look accent")
-  eq(hex(m.sshAccent(theme({sshOverride: "garbage"}))), hex(m.sshAccent(theme())), "an unreadable override is ignored")
+  check(accent.accentFor("ssh-login", theme({polkitAccent: null})) === null, "no readable polkit accent: no look accent")
+  check(accent.accentFor("remote-approval", theme({background: undefined})) === null, "no readable background: no look accent")
+  eq(hex(accent.sshAccent(theme({sshOverride: "garbage"}))), hex(accent.sshAccent(theme())), "an unreadable override is ignored")
 }
 
 // The service's text arrives already cleaned, with its marker counted on the original; clean keeps

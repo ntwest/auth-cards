@@ -3,6 +3,7 @@
 import QtQuick
 import qs.Commons as Commons
 import "CardModel.js" as CardModel
+import "Accent.js" as Accent
 
 AuthCard {
     id: root
@@ -27,7 +28,7 @@ AuthCard {
     // The card's look picks its accent as its old prompt did, from the theme: an ssh login the
     // polkit accent's opposite hue ([ssh-askpass] accent overrides), a remote approval
     // [remote-privilege] accent, each moved aside from the others when they collide or do not read.
-    readonly property var lookAccent: card && card.look ? CardModel.accentFor(card.look, {
+    readonly property var lookAccent: card && card.look ? Accent.accentFor(card.look, {
         polkitAccent: Commons.Color.polkit.accent,
         background: root.background,
         sshOverride: settingColor(Commons.Color.pick("ssh-askpass.accent", "")),
