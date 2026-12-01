@@ -1,7 +1,8 @@
 @startuml
 ' A root request on a target, approved at a seat. Sources: remote-approval docs/architecture.md
 ' "Approval" and docs/diagrams/sequence-approval.puml; crates/seat-agent-proxy/src/card.rs
-' (state touch, look remote-approval); crates/card-client/src/lib.rs. Checked 2026-12-01.
+' (state touch, look remote-approval); crates/card-client/src/lib.rs; conn/mod.rs (lock before
+' turn); conn/card_wait.rs release() (notification after CANCEL_GRACE). Checked 2026-12-01.
 actor "Owner" as owner
 box "Target machine"
   participant "polkit" as polkit
@@ -17,7 +18,7 @@ end box
 owner -> polkit : pkexec on the target
 polkit -> approve_pam : pam_exec, first auth line
 approve_pam -> proxy : SIGN_REQUEST on the forwarded seat.sock
-proxy -> proxy : classify, take the auth-turn turn, check the seat is unlocked
+proxy -> proxy : classify, check the seat is unlocked, take the auth-turn turn, check the lock again
 proxy -> proxy : create FIFO cards/r.<requestKey>
 proxy -> omarchy_shell : omarchy-shell shell summon remote-approval.auth-cards {show, touch, look remote-approval}
 omarchy_shell -> plugin : open(payload)
@@ -38,8 +39,8 @@ else the card's deadline
   plugin --> proxy : EXPIRED
   proxy --> approve_pam : FAILURE (5)
 end
-opt a cancelled sign still holds the key
-  proxy -> omarchy_shell : summon {show, busy, heldBy}
-  note right of plugin : "Key held by the cancelled request…"
+opt the cancelled sign is still at the key after 400 ms
+  proxy --> owner : desktop notification "Security key still waiting"
+  note right of plugin : a later request on that key gets a busy card:\nsummon {show, busy, heldBy}, "Key held by the cancelled request…"
 end
 @enduml

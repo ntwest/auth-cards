@@ -1,7 +1,8 @@
 @startuml
 ' A card's life in the panel plugin. Sources: plugin/CardModel.js STATES, parsePin, fetched,
 ' withPin; plugin/shell.qml answer, close, the sweep; remote-approval
-' crates/seat-agent-proxy/src/conn/*.rs for which states a caller sends. Checked 2026-12-01.
+' crates/seat-agent-proxy/src/conn/*.rs for which states a caller sends (card_wait.rs,
+' pin_flow.rs key_failed and refuse_on_card). Checked 2026-12-01.
 hide empty description
 [*] --> Shown : show accepted
 state Shown {
@@ -12,16 +13,21 @@ state Shown {
   state "pin" as pin {
     [*] --> checking
     checking --> verified : fetch exit 0, text passes
-    checking --> untrusted : fetch fails, or no helper
+    checking --> untrusted : fetch fails, or HOME unusable
     verified --> sent : Enter
     sent --> failed : send exit not 0 or 3
     sent --> untrusted : send exit 3
   }
-  touch --> busy : re-show, same requestKey
+  touch --> busy : re-show: an older sign holds the key
   busy --> touch : re-show
+  pin --> busy : PIN being checked while an older sign holds the key
   pin --> touch : re-show after the right PIN
   pin --> pin : re-show with a new pinSocket
+  touch --> error : key failed
+  busy --> error : key failed
+  pin --> error : PIN blocked, unset, or key failed
 }
+error --> [*] : closed by the caller after a short pause
 Shown --> [*] : Escape / CANCEL
 Shown --> [*] : deadline / EXPIRED
 Shown --> [*] : shell hides the plugin / CLOSED

@@ -1,7 +1,8 @@
 @startuml
 ' A PIN card. Sources: plugin/shell.qml open(), runPin(), pinDone(), sendPin(), cancelCard();
 ' plugin/CardModel.js parsePin(), pinCommand(), fetched(), withPin(), pinSubmit().
-' Quickshell 0.3.2 emits no exited signal when a program fails to start. Checked 2026-12-01.
+' Quickshell 0.3.2 emits no exited signal when a program fails to start: read from Quickshell's
+' Process source by the 2026-11-25 draft, not run. Checked 2026-12-01.
 !include <C4/C4_Sequence>
 !include names.puml
 
@@ -19,7 +20,7 @@ note right of shell : the fetch starts even when this card is behind another
 alt HOME unusable, or the Process cannot be created
   shell -> card_model : withPin untrusted
   card_model --> card : "This card could not be verified", no field
-else card-pin is missing on disk
+else card-pin is missing on disk (read from source, not run)
   shell -> card_pin : start fails
   note right of shell : Quickshell logs the failure and emits no exit.\nThe card stays on "Checking this card…" until Escape or the deadline.
 else helper runs
