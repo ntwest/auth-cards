@@ -4,5 +4,5 @@ check:
     /usr/lib/qt6/bin/qmllint -I plugin plugin/*.qml
 
 # Growth limits. Observe mode reports findings and does not fail.
-sprawl *ARGS:
-    sprawl check {{ARGS}}
+agent-practice-sprawl *ARGS:
+    agent-practice-sprawl check {{ARGS}}
