@@ -156,7 +156,8 @@ function pinHelper(home) {
 // ever goes on stdin.
 function pinCommand(card, verb, home) {
   var helper = pinHelper(home)
-  return helper ? [helper, verb, card.pinSocket] : null
+  // Quickshell emits no exited signal for a missing program. env reports exec failure by exit code.
+  return helper ? ["/usr/bin/env", "--", helper, verb, card.pinSocket] : null
 }
 
 // The cards after the fetch for (requestKey, socket) ended. Only exit 0 with the service's text

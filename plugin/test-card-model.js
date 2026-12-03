@@ -1,4 +1,5 @@
 // Unit tests for CardModel.js: `node plugin/test-card-model.js`.
+const {spawnSync} = require("child_process")
 const assert = require("assert")
 const fs = require("fs")
 const path = require("path")
@@ -140,10 +141,28 @@ eq(pinVariant(p => { p.pinHelper = null; p.pinTries = -1 }).error,
 const fetchedText = JSON.stringify({title: "Sign in to b‮", subtitle: "from a", command: "ssh b",
   rows: [{label: "PIN", value: "Wrong PIN, 6 tries left", kind: "warning"}]})
 
+// A missing executable gives Quickshell no exit signal. The command must start
+// and report the failed fetch through the same exit path as other failures.
+{
+  const card = m.parse(pinPayload).card
+  const home = fs.mkdtempSync(path.join(require("os").tmpdir(), "auth-cards-"))
+  try {
+    const [program, ...args] = m.pinCommand(card, "fetch", home)
+    const result = spawnSync(program, args, {encoding: "utf8"})
+    assert.ifError(result.error)
+    check(Number.isInteger(result.status) && result.status !== 0, "missing helper reports a failed exit")
+    const [updated] = m.fetched([card], card.requestKey, card.pinSocket, result.status, result.stdout)
+    eq(updated.pin, "untrusted", "missing helper leaves checking")
+    check(!m.pinField(updated) && m.pinWarning(updated), "missing helper shows a warning with no field")
+  } finally {
+    fs.rmdirSync(home)
+  }
+}
+
 // pin_state_shows_field_only_after_verified_fetch
 {
   const c = m.parse(pinPayload).card
-  eq(m.pinCommand(c, "fetch", HOME), [HELPER, "fetch", pinPayload.pinSocket], "fetch runs the helper on the socket")
+  eq(m.pinCommand(c, "fetch", HOME), ["/usr/bin/env", "--", HELPER, "fetch", pinPayload.pinSocket], "fetch runs the helper on the socket")
   check(!m.pinField(c), "no field before the fetch")
   check(c.title !== pinPayload.title && c.command === "" && c.rows.length === 0, "the summon's text is not shown")
   let list = m.fetched([c], c.requestKey, "/run/user/1000/remote-approval/pin/other123.sock", 0, fetchedText)
@@ -193,7 +212,7 @@ const fetchedText = JSON.stringify({title: "Sign in to b‮", subtitle: "from a"
   const runs = []
   const input = {text: "0000"}
   check(m.pinSubmit(c, input, HOME, (cmd, stdin) => runs.push({cmd, stdin, field: input.text})), "Enter sends")
-  eq(runs, [{cmd: [HELPER, "send", pinPayload.pinSocket], stdin: "0000\n", field: ""}], "the PIN goes on stdin only, the field already cleared")
+  eq(runs, [{cmd: ["/usr/bin/env", "--", HELPER, "send", pinPayload.pinSocket], stdin: "0000\n", field: ""}], "the PIN goes on stdin only, the field already cleared")
   eq(input.text, "", "the field is cleared")
   const before = m.parse(pinPayload).card
   const none = {text: "1111"}
