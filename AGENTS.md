@@ -1,3 +1,9 @@
+---
+kind: process
+status: active
+last_verified: 2026-12-05
+---
+
 # auth-cards
 
 The shared look and feel for authentication cards on the Omarchy machines: one Omarchy shell
