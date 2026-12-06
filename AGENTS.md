@@ -20,4 +20,12 @@ section "auth-cards".
 
 ## Gate
 
-    just check    # node model tests, the card's Qt behavior tests (tests/qml), qmllint
+    just ci       # format, lint, checkJs, model/Qt tests, docs and read-only sprawl
+    just check    # same gate; retained for callers
+
+Run `just setup` for the locked npm tools. Standalone tool versions are pinned in
+`mise.toml`; use `mise exec -- just ci` when they are not active in your shell.
+Qt 6.8 or later is required; this gate was checked with Qt 6.12.0. Set `QMLLINT` or
+`QMLTESTRUNNER` to override the Qt binaries. Tests run offscreen. QML lint covers every
+tracked QML file, including a scratch-staged preview with its runtime sibling imports.
+Sprawl remains in observe mode while the card complexity warning needs a packaging decision.

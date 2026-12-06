@@ -21,7 +21,10 @@ branch, and worktree observations are historical. This migration establishes no 
 
 ## Verification scope
 
-The repository gate is `just check`: Node model tests, offscreen Qt card tests, and QML lint.
+The repository gate is `just ci`, with `just check` retained as the same gate: formatting, lint, JavaScript types,
+Node model tests, offscreen Qt card tests, strict docs integrity, and read-only strict sprawl.
+Schema validation covers all eight examples. Sprawl remains in observe mode because card complexity
+still needs a packaging decision; no baseline or budget was raised.
 It does not exercise the full shell host, real PIN helper, PAM, SSH, or a security key.
 There is no newly identified flaky test. The docs migration runs no installer or shell restart.
 The [migration receipt](decisions.md) records check results and retirement scope.

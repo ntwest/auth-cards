@@ -6,7 +6,7 @@ last_verified: 2026-12-05
 # Delivery and verification
 
 auth-cards supplies plugin files and a reusable QML component. Installers live in the consumer repositories.
-This repository's gate checks model logic, shared-card behavior, and QML lint.
+This repository's gate checks formatting, lint, JavaScript types, model logic, shared-card behavior, docs, and growth limits.
 
 ## Plugin loading and packaged copies
 
@@ -30,16 +30,18 @@ It does not establish what runs now. Release and live-host checks belong to the 
 
 ## Repository gate and its limits
 
-`just check` runs these checks in order:
+`just ci` and `just check` run these checks in order:
 
-1. Node model checks for `CardModel.js` and `Accent.js`, including all eight protocol examples.
-2. Offscreen Qt behavior tests for `AuthCard.qml`, with `qs.*` stubs and software rendering.
-3. `qmllint` for plugin QML.
+1. Shell, justfile, and TOML formatting.
+2. All tracked QML, JavaScript, schema and eight examples, JSON syntax, shell, Markdown, YAML, and TOML lint.
+3. JavaScript `checkJs` type checking, including model tests.
+4. Node model checks and offscreen Qt behavior tests with `qs.*` stubs and software rendering.
+5. Strict docs integrity and read-only strict sprawl checks. Sprawl policy findings remain advisory in observe mode.
 
 The Qt suite contains 14 test functions plus setup and teardown.
 The Node suite includes a real subprocess check of the generated command with a nonexistent helper.
 It does not run the real helper. Neither suite loads the full shell host.
-The gate does not validate examples with a JSON Schema validator or exercise live authentication.
+The gate validates the schema and examples with pinned `check-jsonschema`. It does not exercise live authentication.
 The [open-work list](../open-items.md) records the remaining coverage gaps.
 
 ## Preview harness
