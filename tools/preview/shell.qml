@@ -1,3 +1,4 @@
+pragma ComponentBehavior: Bound
 // Preview harness: shows one protocol example on Card.qml with the default theme colours, for
 // screenshots in gui-sandbox. Not installed. Example: AUTH_CARDS_EXAMPLE=<path to json>.
 // A pin example runs AUTH_CARDS_PIN_HELPER (the stub in this folder) in place of the plugin's
@@ -23,9 +24,7 @@ ShellRoot {
     }
     readonly property string stub: Quickshell.env("AUTH_CARDS_PIN_HELPER") || ""
     function runPin(verb, line) {
-        var proc = pinComponent.createObject(root, {verb: verb, stdinLine: line})
-        proc.command = [stub, verb, root.card.pinSocket]
-        proc.running = true
+        var proc = pinComponent.createObject(root, {verb: verb, stdinLine: line, command: [stub, verb, root.card.pinSocket], running: true})
     }
     Component {
         id: pinComponent
@@ -55,10 +54,10 @@ ShellRoot {
         WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
         exclusionMode: ExclusionMode.Ignore
         Card {
-            id: card
+            id: displayedCard
             anchors.horizontalCenter: parent.horizontalCenter
-            y: Math.max(40, (parent.height - card.anchorHeight) / 2)
-            width: card.implicitWidth
+            y: Math.max(40, (parent.height - displayedCard.anchorHeight) / 2)
+            width: displayedCard.implicitWidth
             card: root.card
             moreWaiting: Number(Quickshell.env("AUTH_CARDS_MORE") || 0)
             secondsLeft: 17
@@ -71,7 +70,7 @@ ShellRoot {
             Timer {
                 interval: 500
                 running: root.card !== null && Quickshell.env("AUTH_CARDS_DETAILS") === "1"
-                onTriggered: card.toggleDetails()
+                onTriggered: displayedCard.toggleDetails()
             }
         }
     }

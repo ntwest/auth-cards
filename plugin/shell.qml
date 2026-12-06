@@ -65,12 +65,12 @@ Item {
 
     // Escape: the PIN field empties and nothing is sent.
     function cancelCard() {
-        CardModel.pinCancel(card.input, function() { root.answer("CANCEL") })
+        CardModel.pinCancel(displayedCard.input, function() { root.answer("CANCEL") })
     }
 
     function sendPin() {
         var c = current
-        CardModel.pinSubmit(c, card.input, home, function(command, line) {
+        CardModel.pinSubmit(c, displayedCard.input, home, function(command, line) {
             root.cards = CardModel.withPin(root.cards, c.requestKey, c.pinSocket, "sent")
             root.runPin(c, "send", line)
         })
@@ -178,12 +178,12 @@ Item {
         WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
         exclusionMode: ExclusionMode.Ignore
         Rectangle { anchors.fill: parent; color: root.scrim }
-        MouseArea { anchors.fill: parent; onClicked: card.focusInput() }
+        MouseArea { anchors.fill: parent; onClicked: displayedCard.focusInput() }
         Card {
-            id: card
+            id: displayedCard
             anchors.horizontalCenter: parent.horizontalCenter
-            y: Math.max(Style.space(16), (panel.height - card.anchorHeight) / 2)
-            width: Math.min(card.implicitWidth, panel.width - Style.gapsOut * 2)
+            y: Math.max(Style.space(16), (panel.height - displayedCard.anchorHeight) / 2)
+            width: Math.min(displayedCard.implicitWidth, panel.width - Style.gapsOut * 2)
             height: Math.min(implicitHeight, panel.height - y - Style.space(16))
             focus: true
             card: root.current

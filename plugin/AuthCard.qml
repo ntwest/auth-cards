@@ -1,3 +1,4 @@
+pragma ComponentBehavior: Bound
 // The one authentication card. omarchy-auth-prompts packages this file into its local polkit and
 // SSH askpass plugins (install.py --auth-card); its own copy was removed on 2026-12-01.
 // Presentation only. The caller owns authentication, secrets after submission and cancellation.
