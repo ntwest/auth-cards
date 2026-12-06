@@ -2,7 +2,15 @@
 mode = "observe"
 dup_min_lines = 8
 source = ["**/*.js", "**/*.qml", "**/*.sh"]
-tests = ["tests/**", "**/tests/**", "**/test_*.py", "**/*_test.py", "**/*.test.*", "**/*.spec.*", "plugin/test-*.js"]
+tests = [
+  "tests/**",
+  "**/tests/**",
+  "**/test_*.py",
+  "**/*_test.py",
+  "**/*.test.*",
+  "**/*.spec.*",
+  "plugin/test-*.js",
+]
 generated = []
 vendor = []
 
@@ -13,7 +21,15 @@ max_unpushed_commits = 30
 
 [[module]]
 name = "tests"
-paths = ["tests/**", "**/tests/**", "**/test_*.py", "**/*_test.py", "**/*.test.*", "**/*.spec.*", "plugin/test-*.js"]
+paths = [
+  "tests/**",
+  "**/tests/**",
+  "**/test_*.py",
+  "**/*_test.py",
+  "**/*.test.*",
+  "**/*.spec.*",
+  "plugin/test-*.js",
+]
 budget_lines = 675
 reason = "Raised 2026-12-05 with the owner's agreement: 587 lines (the Qt behavior tests and model tests) plus 15%."
 

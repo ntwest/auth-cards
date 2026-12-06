@@ -23,7 +23,6 @@ observations, not fresh checks. The docs migration does not deploy, push, clean 
 or change budgets. The old walkthrough is now a superseded redirect, and its stale missing-helper
 diagram is corrected. No sibling documentation is changed.
 
-
 This is the review of 2026-12-01 on branch `review-20261201`. It lists every open item found, with its state, the evidence, and the next step. A closed section records what earlier handoffs asked for and is already done. The gaps sections list missing tests, contracts between repos that no file in this repo writes down, places where docs and code disagree, and risky spots.
 
 Sources read: `AGENTS.md`, `docs/`, the git log, shared facts from `knowledge-remember search auth-cards`, omarchy-auth-prompts' `docs/architecture/*.md` and the 2026-11-28 seat key service handoff, and remote-approval's `docs/architecture.md` and the `card-client`, `card-pin`, `seat-agent-proxy` and installer crates. No host was touched. Live state below comes from dated shared facts, not from a fresh check.

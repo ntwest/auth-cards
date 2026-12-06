@@ -8,7 +8,7 @@ last_verified: 2026-12-05
 Current design belongs in [architecture topic pages](../architecture/README.md).
 This log preserves migration rationale and lifecycle receipts.
 
-### 2026-12-05 — Split the walkthrough into checked architecture
+## 2026-12-05 — Split the walkthrough into checked architecture
 
 - **Context:** the former architecture walkthrough mixed implemented behavior, rollout observations,
   alternatives, and unfinished questions. The owner requested architecture migration using the docs skills.
@@ -20,7 +20,7 @@ This log preserves migration rationale and lifecycle receipts.
   Read-only analyzers checked the original walkthrough, open-work list, and diagram index against these sources.
 - **Remaining work:** behavior and coverage choices in the intent map; no implementation or deployment is authorized here.
 
-### 2026-12-05 — Retired: the monolithic architecture walkthrough
+## 2026-12-05 — Retired: the monolithic architecture walkthrough
 
 - Old path: [docs/architecture.md](../architecture.md).
 - Outcome: superseded after promotion. No local spec or plan files existed to retire.
@@ -36,7 +36,7 @@ Local link-impact analysis found the diagram index as the walkthrough's inbound 
 the topic index. Cross-repository links remain usable through the redirect.
 The rules and gate in AGENTS.md and its CLAUDE.md symlink remain unchanged.
 
-### 2026-12-05 — Reuse diagram sources and distinguish history
+## 2026-12-05 — Reuse diagram sources and distinguish history
 
 - **Context:** existing PlantUML already covers boundaries, card lifetime, PIN flow, and consumer examples.
 - **Decision:** update those sources in place, render SVG beside each source, and add one keyboard activity picture.
@@ -46,7 +46,7 @@ The rules and gate in AGENTS.md and its CLAUDE.md symlink remain unchanged.
   [keyboard handlers](../../plugin/AuthCard.qml), and the [gate](../../justfile).
 - **Remaining work:** no live-host validation is claimed. Consumer examples remain scoped to their recorded external sources.
 
-### 2026-12-05 — Migration verification receipt
+## 2026-12-05 — Migration verification receipt
 
 - **Scope:** six architecture files, three context files, the open-work reconciliation, diagram navigation,
   and docs-only governance. No code, tests, protocol, justfile, sprawl configuration, or sibling files changed.

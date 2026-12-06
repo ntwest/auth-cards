@@ -32,6 +32,7 @@ Touch and busy blink; queued dims. A verified PIN field also carries a lock icon
 ## Information and warnings
 
 Warning rows appear on the face and under Details. Other rows appear only under Details.
+<!-- markdownlint-disable-next-line MD038 -- Contract strings include the leading space. -->
 Observed values gain ` (seen by this seat)`; reported values gain ` (reported)`.
 Details also shows how many other cards wait.
 The panel adapter passes no requesting process and uses `Requested on the remote host; details below`.

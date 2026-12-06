@@ -6,4 +6,4 @@ check:
 
 # Growth limits. Observe mode reports findings and does not fail.
 agent-practice-sprawl *ARGS:
-    agent-practice-sprawl check {{ARGS}}
+    agent-practice-sprawl check {{ ARGS }}
