@@ -1,7 +1,7 @@
 @startuml
 ' Sources: AGENTS.md; omarchy-auth-prompts install.py (--auth-card) and docs/architecture/
 ' three-repositories.md; remote-approval crates/card-client/src/lib.rs, crates/card-pin/src/lib.rs,
-' crates/remote-approval-install/src/seat.rs (symlinks --cards-plugin). Checked 2026-12-01.
+' crates/remote-approval-install/src/seat.rs (symlinks --cards-plugin). Checked against auth-cards master 0d758ba on 2026-12-05.
 !include <C4/C4_Context>
 !include names.puml
 LAYOUT_TOP_DOWN()
@@ -14,7 +14,7 @@ System_Ext(auth_prompts, $authPromptsLabel, "Local polkit and SSH askpass plugin
 System_Ext(omarchy_shell, $omarchyShellLabel, "Quickshell. Loads plugins, delivers a summon to open()")
 System_Ext(security_key, $securityKeyLabel, "FIDO2. Never opened by auth-cards")
 
-Rel(owner, auth_cards, "Answers the front card", "Escape; Enter on a verified PIN field")
+Rel(owner, auth_cards, "Answers the front card", "Escape; Enter on waiting or a verified PIN field")
 Rel(remote_approval, omarchy_shell, "Summons a card", "omarchy-shell shell summon, card-v1 JSON")
 Rel(omarchy_shell, auth_cards, "Calls open(payload)")
 Rel(auth_cards, remote_approval, "Replies", "one line on the caller's FIFO; runs card-pin")

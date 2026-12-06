@@ -1,56 +1,53 @@
 @startuml
-' A PIN card. Sources: plugin/shell.qml open(), runPin(), pinDone(), sendPin(), cancelCard();
-' plugin/CardModel.js parsePin(), pinCommand(), fetched(), withPin(), pinSubmit().
-' Quickshell 0.3.2 emits no exited signal when a program fails to start: read from Quickshell's
-' Process source by the 2026-11-25 draft, not run. Checked 2026-12-01.
-!include <C4/C4_Sequence>
+' Evidence: master 0d758ba, plugin/shell.qml open/runPin/pinDone/sendPin;
+' CardModel.js parsePin/pinCommand/fetched/pinSubmit; test-card-model.js missing-helper regression.
+' Every accepted PIN show starts fetch; only the visible front card gets SHOWN.
 !include names.puml
+hide footbox
+skinparam maxMessageSize 220
+participant "$cardClientLabel" as card_client
+participant "$shellLabel" as shell
+participant "$cardModelLabel" as card_model
+participant "$cardLabel" as card
+participant "env / card-pin" as card_pin
+actor "$ownerLabel" as owner
 
-System_Ext(card_client, $cardClientLabel, "remote-approval")
-Component(shell, $shellLabel, "Quickshell QML", "UI")
-Component(card_model, $cardModelLabel, "JavaScript", "card-v1")
-Component(card, $cardLabel, "QML", "UI")
-System_Ext(card_pin, $cardPinLabel, "remote-approval")
-Person(owner, $ownerLabel, "At the seat")
-
-card_client -> shell : show JSON, state pin, pinSocket
-shell -> card_model : parse
-card_model --> shell : title "Security key PIN", pin checking\nsummon text and keyName dropped; look and rootLogin kept
-note right of shell : the fetch starts even when this card is behind another
-alt HOME unusable, or the Process cannot be created
-  shell -> card_model : withPin untrusted
-  card_model --> card : "This card could not be verified", no field
-else card-pin is missing on disk (read from source, not run)
-  shell -> card_pin : start fails
-  note right of shell : Quickshell logs the failure and emits no exit.\nThe card stays on "Checking this card…" until Escape or the deadline.
-else helper runs
-  shell -> card_pin : card-pin fetch pinSocket
-  alt exit 0 and the text passes the checks
-    card_pin --> shell : JSON title, rows, optional subtitle, command, keyName
-    shell -> card_model : fetched: verified
-    card_model --> card : service text and the PIN field
-    owner -> card : digits, then Enter
-    shell -> card_model : withPin sent; field cleared
-    shell -> card_pin : card-pin send pinSocket, PIN on stdin only
+card_client -> shell : show pin, pinSocket
+shell -> card_model : parsePin
+card_model --> shell : checking; generic title; no summon text\nlook and rootLogin retained
+note over shell, card : Fetch starts even behind another card.
+alt HOME unusable or Process creation fails
+  shell -> card_model : withPin(untrusted)
+else command can be created
+  shell -> card_pin : /usr/bin/env -- <fixed helper> fetch <socket>
+  alt helper missing, failed exit, or invalid JSON/text
+    card_pin --> shell : failure (env reports missing helper)
+    shell -> card_model : fetched -> untrusted
+  else exit 0 and valid service text
+    card_pin --> shell : title, rows; optional subtitle, command, keyName
+    shell -> card_model : fetched -> verified (only matching checking card)
+    card_model --> card : service text and PIN field
+    owner -> card : PIN, Enter
+    card -> shell : submitRequested
+    shell -> card_model : clear input; set sent
+    shell -> card_pin : /usr/bin/env -- <helper> send <socket>\nPIN on stdin only
     alt exit 0
-      card_pin --> shell : stays sent until the next summon
+      note over shell : Remains sent until another summon.
     else exit 3
-      shell -> card_model : withPin untrusted
-    else any other exit
-      shell -> card_model : withPin failed
+      shell -> card_model : withPin(untrusted)
+    else other failed exit
+      shell -> card_model : withPin(failed)
     end
-  else any other result
-    shell -> card_model : fetched: untrusted
-    card_model --> card : warning, no field
   end
 end
-opt Escape at any point
+note over card_model, card : Untrusted shows fixed warning and no field.
+opt Escape
   owner -> card : Escape
-  note right of shell : the field is cleared; nothing is sent
+  card -> shell : cancelRequested
+  shell -> card_model : clear input
   shell --> card_client : CANCEL
 end
-opt wrong PIN: the service sends the same requestKey with a new pinSocket
-  card_client -> shell : show JSON again
-  note right of shell : the field empties and the fetch runs again
+opt later show for the same request key
+  card_client -> shell : reset checking; fetch again\nnew socket clears input
 end
 @enduml

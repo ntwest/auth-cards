@@ -6,6 +6,8 @@
 !include <C4/C4_Deployment>
 !include names.puml
 LAYOUT_LEFT_RIGHT()
+title Historical snapshot: recorded 2026-12-01
+caption Dated shared facts only. Not checked live or current inventory.
 
 Deployment_Node(main, "omarchy-main", "Arch, Hyprland. Seat and target") {
   Container(main_plugin, "panel plugin", "symlink", "-> /mnt/work/projects/auth-cards/plugin, the live working tree")

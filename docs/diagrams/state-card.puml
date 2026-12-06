@@ -4,8 +4,8 @@
 ' crates/seat-agent-proxy/src/conn/*.rs for which states a caller sends (card_wait.rs,
 ' pin_flow.rs key_failed and refuse_on_card). Checked 2026-12-01.
 hide empty description
-[*] --> Shown : show accepted
-state Shown {
+[*] --> Open : show accepted (may wait behind front card)
+state Open {
   state "touch\n(sent by seat-agent-proxy)" as touch
   state "busy\n(sent by seat-agent-proxy)" as busy
   state "error\n(sent by seat-agent-proxy)" as error
@@ -13,7 +13,7 @@ state Shown {
   state "pin" as pin {
     [*] --> checking
     checking --> verified : fetch exit 0, text passes
-    checking --> untrusted : fetch fails, or HOME unusable
+    checking --> untrusted : fetch or helper exec fails, or HOME unusable
     verified --> sent : Enter
     sent --> failed : send exit not 0 or 3
     sent --> untrusted : send exit 3
@@ -28,9 +28,9 @@ state Shown {
   pin --> error : PIN blocked, unset, or key failed
 }
 error --> [*] : closed by the caller after a short pause
-Shown --> [*] : Escape / CANCEL
-Shown --> [*] : deadline / EXPIRED
-Shown --> [*] : shell hides the plugin / CLOSED
-Shown --> [*] : close payload / no reply
+Open --> [*] : Escape / CANCEL
+Open --> [*] : deadline / EXPIRED
+Open --> [*] : shell hides the plugin / CLOSED
+Open --> [*] : close payload / no reply
 unused --> unused : Enter on waiting / APPROVE, card stays
 @enduml

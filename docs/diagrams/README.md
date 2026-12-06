@@ -1,28 +1,53 @@
-# auth-cards pictures
+---
+kind: architecture
+status: active
+last_verified: 2026-12-05
+---
+# auth-cards diagrams
 
-These pictures show auth-cards from the machines down to one card's states. They were redrawn on 2026-12-01 from the code in this repo and its two sister repos. Each picture's `.puml` file names its sources in comments at the top. Where a picture and the code disagree, the code wins: fix the picture.
+These diagrams explain the current [architecture topics](../architecture/README.md).
+Local behavior follows auth-cards master `0d758ba`. Consumer flows are boundary examples,
+not proof of current deployments. Each source records its evidence.
 
-Each picture has a `.puml` source, an `.svg` with working box links, and a `.png` of the same drawing. Render from this folder with `plantuml -tsvg <file>.puml` and `plantuml -tpng <file>.puml`. [names.puml](names.puml) holds the shared names. Aliases for things in remote-approval match that repo's `docs/diagrams/names.puml`.
+## Structure and ownership
 
-## Structure, from the outside in
-
-| Picture | Zoom | Links to |
+| Picture and editable source | Reader question | Further view |
 | --- | --- | --- |
-| [context.svg](context.svg) | The owner, auth-cards, omarchy-auth-prompts, remote-approval, the Omarchy shell and the key. | The auth-cards box opens `container.svg`. |
-| [container.svg](container.svg) | The four parts of this repo: the panel plugin, `AuthCard.qml`, the card-v1 protocol and the preview harness, with what uses each one. | The boundary goes back to `context.svg`. The plugin opens `component-panel_plugin.svg`. |
-| [component-panel_plugin.svg](component-panel_plugin.svg) | Inside the panel plugin: `shell.qml`, `CardModel.js`, `Accent.js`, `Card.qml`. | The boundary goes back to `container.svg`. |
-| [deployment-machines.svg](deployment-machines.svg) | What auth-cards code each machine runs, as last recorded: omarchy-main, Asus, Legion, basement. | None. |
+| [Context SVG](context.svg), [source](context.puml) | Who uses auth-cards? | Links to container SVG. |
+| [Container SVG](container.svg), [source](container.puml) | Who uses the panel, shared card, protocol, and preview? | Links back to context and into panel components. |
+| [Component SVG](component-panel_plugin.svg), [source](component-panel_plugin.puml) | Which file owns each panel responsibility? | Links back to container SVG. |
+| [Historical machines SVG](deployment-machines.svg), [source](deployment-machines.puml) | What did the December 1 records say ran on each host? | Dated history only, not current inventory. |
 
-## Flows
+The container picture includes shared code and contract artifacts for orientation; they do not all
+run as separate processes. [names.puml](names.puml) holds the shared labels and aliases.
 
-| Picture | Story |
+## Lifecycle and interaction
+
+| Picture and editable source | Answer |
 | --- | --- |
-| [sequence-local-pkexec.svg](sequence-local-pkexec.svg) | A `pkexec` at the machine the owner sits at. The local polkit card draws `AuthCard.qml`, and `pam_u2f` waits for the touch. |
-| [sequence-remote-approval.svg](sequence-remote-approval.svg) | A root request on a target, approved by a touch at the seat. Shows the summon, `SHOWN`, and each way the card ends. |
-| [sequence-ssh-login.svg](sequence-ssh-login.svg) | An SSH login from the seat: a touch-only key, and a PIN key through `card-pin` before the touch. |
-| [sequence-install.svg](sequence-install.svg) | How a card change reaches each host: the seat's plugin symlink, and the copy omarchy-auth-prompts packages. |
-| [sequence-show.svg](sequence-show.svg) | One card inside the plugin, from `open()` to `SHOWN`, `APPROVE`, `CANCEL`, `EXPIRED`, `CLOSED`, or a `close` with no reply. |
-| [sequence-pin.svg](sequence-pin.svg) | A PIN card inside the plugin: fetch, send, the untrusted paths, and a missing helper. |
-| [state-card.svg](state-card.svg) | A card's states. It marks which states a caller really sends today. |
+| [Card lifecycle SVG](sequence-show.svg), [source](sequence-show.puml) | Parsing precedes upsert; SHOWN belongs only to the visible front card. Replies distinguish Escape, expiry, and shell hiding. |
+| [PIN SVG](sequence-pin.svg), [source](sequence-pin.puml) | A fixed helper fetches service text; only verification enables input. Missing helper now produces an untrusted warning. |
+| [Card states SVG](state-card.svg), [source](state-card.puml) | An accepted card can wait behind the front card. PIN checking, verified, sent, failed, and untrusted are separate substates. |
+| [Keyboard activity SVG](activity-card-keys.svg), [source](activity-card-keys.puml) | Guards, focus, and enabled flags decide whether a key cancels, submits, or opens Details. |
+| [Delivery SVG](sequence-install.svg), [source](sequence-install.puml) | Consumers link the plugin or package shared-card copies. Loaded code needs a later shell restart. |
 
-The walkthrough is [docs/architecture.md](../architecture.md). Open items and gaps are in [docs/open-items.md](../open-items.md).
+## Consumer boundary examples
+
+These existing sequences retain their source-recorded consumer scope. The auth-cards gate does not
+execute their PAM, SSH, or key operations. The SSH picture explicitly marks that fetch is not gated by SHOWN.
+
+| Picture and editable source | Scope |
+| --- | --- |
+| [Local polkit SVG](sequence-local-pkexec.svg), [source](sequence-local-pkexec.puml) | Local polkit uses the packaged drawing; authentication stays outside auth-cards. |
+| [Remote approval SVG](sequence-remote-approval.svg), [source](sequence-remote-approval.puml) | The proxy summons a touch card and receives display outcomes. |
+| [SSH login SVG](sequence-ssh-login.svg), [source](sequence-ssh-login.puml) | The proxy uses touch or PIN cards during an SSH login. |
+
+## Rendering and reading
+
+Run `plantuml -failfast2 -tsvg <file>.puml` from this directory. Includes use the bundled C4 library
+and local registry, never network URLs. SVG sits beside its source. Existing PNG copies are refreshed
+with `plantuml -failfast2 -tpng <file>.puml` so older links keep showing the same drawing.
+`names.puml` is an include-only registry and has no standalone render.
+
+Architecture pages embed SVGs with text alternatives at the passages they explain.
+See [open work](../open-items.md) for remaining behavior and coverage questions.

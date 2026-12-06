@@ -2,10 +2,27 @@
 kind: status
 status: active
 created: 2026-12-01
-last_verified: 2026-12-01
+last_verified: 2026-12-05
 ---
 
 # auth-cards open items and gaps
+
+## Reconciliation on 2026-12-05
+
+This file remains the open-work list. The December 1 review below is retained as dated history.
+Current checked behavior is in the [architecture topics](architecture/README.md); unfinished intent
+is in the [intent map](context/intent-map.md).
+
+Item 5(c) is resolved by master `0d758ba`: the fixed helper now runs through `/usr/bin/env`, so a
+missing helper reports a failed exit and the card becomes untrusted with no field. The model suite
+checks that subprocess result. There is still no full shell-host integration test.
+Items 5(a) and 5(b), fetch timing and unverified look/root-warning presentation, remain open.
+
+The release, host, branch, worktree, line-count, and sprawl observations below are December 1
+observations, not fresh checks. The docs migration does not deploy, push, clean other branches,
+or change budgets. The old walkthrough is now a superseded redirect, and its stale missing-helper
+diagram is corrected. No sibling documentation is changed.
+
 
 This is the review of 2026-12-01 on branch `review-20261201`. It lists every open item found, with its state, the evidence, and the next step. A closed section records what earlier handoffs asked for and is already done. The gaps sections list missing tests, contracts between repos that no file in this repo writes down, places where docs and code disagree, and risky spots.
 

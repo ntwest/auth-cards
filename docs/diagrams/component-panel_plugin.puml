@@ -1,5 +1,5 @@
 @startuml
-' Sources: plugin/shell.qml, plugin/Card.qml, plugin/CardModel.js, plugin/Accent.js. Checked 2026-12-01.
+' Sources: plugin/shell.qml, plugin/Card.qml, plugin/CardModel.js, plugin/Accent.js. Checked against auth-cards master 0d758ba on 2026-12-05.
 !include <C4/C4_Component>
 !include names.puml
 

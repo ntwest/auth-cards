@@ -1,7 +1,7 @@
 @startuml
 ' One card from summon to reply. Sources: plugin/shell.qml open(), announce(), answer(), close(),
 ' reply(), the 500 ms Timer; plugin/CardModel.js parse(), upsert(), toAnnounce(), sweep().
-' Checked 2026-12-01.
+' Checked against auth-cards master 0d758ba on 2026-12-05.
 !include <C4/C4_Sequence>
 !include names.puml
 

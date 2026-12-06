@@ -1,6 +1,6 @@
 @startuml
 ' Sources: plugin/manifest.json, plugin/*.qml, protocol/, tools/preview.sh; omarchy-auth-prompts
-' install.py; remote-approval crates/remote-approval-install/src/seat.rs. Checked 2026-12-01.
+' install.py; remote-approval crates/remote-approval-install/src/seat.rs. Checked against auth-cards master 0d758ba on 2026-12-05.
 !include <C4/C4_Container>
 !include names.puml
 
@@ -13,7 +13,7 @@ System_Ext(askpass_card, $askpassCardLabel, "QML in omarchy-auth-prompts. SSH as
 
 System_Boundary(auth_cards, $authCardsLabel, $link="context.svg") {
   Container(panel_plugin, $panelPluginLabel, "Quickshell panel plugin, keepLoaded", "UI. shell.qml, Card.qml, CardModel.js, Accent.js", $link="component-panel_plugin.svg")
-  Container(auth_card, $authCardLabel, "QML component", "UI. Draws one card. No protocol, no secrets kept")
+  Container(auth_card, $authCardLabel, "QML component", "UI. Draws one card; no authentication policy")
   Container(card_protocol, $cardProtocolLabel, "JSON Schema and examples", "protocol/card-v1.schema.json and protocol/examples/")
   Container(preview, $previewLabel, "bash and Quickshell in gui-sandbox", "UI. tools/preview.sh, never installed")
 }

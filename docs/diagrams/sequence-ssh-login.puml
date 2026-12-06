@@ -19,6 +19,7 @@ alt the key needs a PIN (verify-required)
   proxy -> plugin : summon {show, pin, pinSocket, look ssh-login}
   plugin --> proxy : SHOWN (front card only)
   plugin -> card_pin : fetch pinSocket
+note over plugin, card_pin : fetch is not gated by SHOWN; this example follows a front card
   card_pin -> proxy : FETCH on the pin socket
   proxy --> card_pin : card text
   card_pin --> plugin : JSON text, exit 0

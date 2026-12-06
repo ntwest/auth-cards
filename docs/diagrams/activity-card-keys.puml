@@ -1,0 +1,37 @@
+@startuml
+' Question: which key requests which card action?
+' Evidence: master 0d758ba AuthCard.qml Keys.onPressed, requestSubmit/requestCancel,
+' credentialInput Enter handlers, AuthButton Keys; Card.qml showSubmit/submitOnEnter.
+' Tests: tst_auth_card.qml test_details_keyboard, test_submit_guard_and_preview,
+' test_keyboard_submission_requires_submit_on_enter, test_guard_blocks_details_button.
+title Card keyboard actions
+!pragma useVerticalIf on
+start
+:Key reaches the card;
+if (inputGuard?) then (yes)
+  :Consume key without action;
+else (no)
+  if (Escape?) then (yes)
+    if (cancelEnabled?) then (yes)
+      :Emit cancelRequested;
+    else (no)
+      :No cancel signal;
+    endif
+  elseif (Details button focused and\nEnter, Return, or Space?) then (yes)
+    :Toggle inline Details;
+  elseif (Enter or Return on submit path\nand submitOnEnter?) then (yes)
+    if (showSubmit and submitEnabled\nand not preview?) then (yes)
+      :Emit submitRequested;
+      note right
+        Panel adapter: waiting or verified PIN.
+        Touch never submits on Enter.
+      end note
+    else (no)
+      :No submit signal;
+    endif
+  else (other key)
+    :Focused pane handles scrolling\nor input handles typing;
+  endif
+endif
+stop
+@enduml
