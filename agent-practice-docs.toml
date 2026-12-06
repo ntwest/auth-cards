@@ -58,7 +58,6 @@ reference_exclude = [
 "issues/**" = { kind = "issue", status = "active" }
 "decisions/**" = { kind = "decision", status = "active" }
 
-# rules are ON; run `make`/CI with `agent-practice-docs check --advisory` until the baseline is clean, then drop --advisory.
 [workflow]
 enabled = true
 enforce_frontmatter_on_touched = true
