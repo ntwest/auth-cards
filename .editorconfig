@@ -1,0 +1,9 @@
+root = true
+
+[*.sh]
+indent_style = space
+indent_size = 2
+
+[tools/preview/card-pin-stub]
+indent_style = space
+indent_size = 2

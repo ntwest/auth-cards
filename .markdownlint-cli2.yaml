@@ -1,0 +1,9 @@
+---
+config:
+  # Existing prose and contract tables use deliberate wrapping.
+  MD013: false
+ignores:
+  - "docs/_archive/**"
+  - "node_modules/**"
+  - ".agent-practice-docs/**"
+  - ".agent-practice-sprawl/**"
