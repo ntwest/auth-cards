@@ -1,3 +1,4 @@
+pragma ComponentBehavior: Bound
 // remote-approval.auth-cards: hosts approval cards. Summoned with a protocol v1 payload
 // (protocol/card-v1.schema.json); see CardModel.js for the checks. Replies go to the payload's
 // FIFO as one line, APPROVE, CANCEL, EXPIRED or CLOSED, written on a child's stdin and only into an
@@ -86,7 +87,7 @@ Item {
 
     // Called by the shell's hide: every open card is closed.
     function close() {
-        for (var i = 0; i < cards.length; i++) reply(cards[i], "CLOSED")
+        for (let i = 0; i < cards.length; i++) reply(cards[i], "CLOSED")
         cards = []
     }
 
@@ -109,11 +110,8 @@ Item {
     }
 
     function reply(card, message) {
-        var proc = replyComponent.createObject(root, {message: message + "\n"})
-        if (!proc) return
-        proc.command = ["timeout", "5", "sh", "-c",
-            "[ -p \"$1\" ] && [ -O \"$1\" ] && dd of=\"$1\" conv=nocreat status=none", "sh", card.reply]
-        proc.running = true
+        replyComponent.createObject(root, {message: message + "\n", command: ["timeout", "5", "sh", "-c",
+            "[ -p \"$1\" ] && [ -O \"$1\" ] && dd of=\"$1\" conv=nocreat status=none", "sh", card.reply], running: true})
     }
 
     Component {
@@ -161,14 +159,17 @@ Item {
             root.now = Date.now() / 1000
             var swept = CardModel.sweep(root.cards, root.now)
             if (!swept.expired.length) return
-            for (var i = 0; i < swept.expired.length; i++) root.reply(swept.expired[i], CardModel.REPLY_ON_EXPIRY)
+            for (let i = 0; i < swept.expired.length; i++) root.reply(swept.expired[i], CardModel.REPLY_ON_EXPIRY)
             root.cards = swept.keep
             if (!root.cards.length) root.hideSelf()
             root.announce()
         }
     }
 
+    // Quickshell selects a platform window at runtime; its interface metadata is uncreatable.
+    // qmllint disable uncreatable-type
     PanelWindow {
+    // qmllint enable uncreatable-type
         id: panel
         visible: root.current !== null
         anchors { top: true; bottom: true; left: true; right: true }

@@ -19,7 +19,7 @@ AuthCard {
     function settingColor(value) {
         if (!value) return null
         try {
-            var c = Qt.color(value)
+            const c = Qt.color(value)
             return c && c.valid !== false ? c : null
         } catch (e) {
             return null
@@ -37,7 +37,7 @@ AuthCard {
     function warnings() {
         if (!card) return ""
         var out = CardModel.pinWarning(card) ? [CardModel.pinWarning(card)] : []
-        for (var i = 0; i < card.rows.length; i++)
+        for (let i = 0; i < card.rows.length; i++)
             if (card.rows[i].kind === "warning") out.push(card.rows[i].label + ": " + card.rows[i].value)
         return out.join("\n")
     }
@@ -45,8 +45,8 @@ AuthCard {
         if (!card) return []
         var suffix = {trusted: "", observed: " (seen by this seat)", reported: " (reported)", warning: ""}
         var out = []
-        for (var i = 0; i < card.rows.length; i++) {
-            var r = card.rows[i]
+        for (let i = 0; i < card.rows.length; i++) {
+            const r = card.rows[i]
             out.push({text: r.label + ": " + r.value + suffix[r.kind]})
         }
         if (moreWaiting > 0) out.push({text: moreWaiting + " more waiting"})

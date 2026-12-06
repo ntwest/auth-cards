@@ -95,8 +95,8 @@ FocusScope {
         if (!context || typeof context !== "object") return []
         var labels = {agent: "Agent", session: "Session", cwd: "Working directory", reason: "Reason"}
         var rows = []
-        for (var key in labels) {
-            var value = context[key]
+        for (let key in labels) {
+            const value = context[key]
             if (typeof value === "string" && value.length && value.length <= (key === "cwd" ? 1024 : 512))
                 rows.push({text: labels[key] + ": " + value})
         }
