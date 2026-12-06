@@ -24,7 +24,7 @@ ShellRoot {
     }
     readonly property string stub: Quickshell.env("AUTH_CARDS_PIN_HELPER") || ""
     function runPin(verb, line) {
-        var proc = pinComponent.createObject(root, {verb: verb, stdinLine: line, command: [stub, verb, root.card.pinSocket], running: true})
+        pinComponent.createObject(root, {verb: verb, stdinLine: line, command: [stub, verb, root.card.pinSocket], running: true})
     }
     Component {
         id: pinComponent
@@ -46,7 +46,10 @@ ShellRoot {
             }
         }
     }
+    // Quickshell selects a platform window at runtime; its interface metadata is uncreatable.
+    // qmllint disable uncreatable-type
     PanelWindow {
+    // qmllint enable uncreatable-type
         visible: root.card !== null
         anchors { top: true; bottom: true; left: true; right: true }
         color: Qt.rgba(0.063, 0.075, 0.082, 0.5)
