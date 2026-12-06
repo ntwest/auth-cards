@@ -1,0 +1,14 @@
+{
+  "name": "auth-cards-checks",
+  "private": true,
+  "scripts": {
+    "lint": "eslint --max-warnings 0 plugin/*.js eslint.config.mjs",
+    "typecheck": "tsc --noEmit --allowJs --checkJs --target es2023 --module commonjs --types node plugin/Accent.js plugin/CardModel.js"
+  },
+  "devDependencies": {
+    "@types/node": "24.10.1",
+    "eslint": "9.39.1",
+    "markdownlint-cli2": "0.24.2",
+    "typescript": "5.9.3"
+  }
+}

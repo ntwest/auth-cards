@@ -3,3 +3,5 @@ tools/preview/Card.qml
 tools/preview/CardModel.js
 tools/preview/AuthCard.qml
 tools/preview/Accent.js
+
+node_modules/
