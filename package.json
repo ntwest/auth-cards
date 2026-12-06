@@ -2,8 +2,8 @@
   "name": "auth-cards-checks",
   "private": true,
   "scripts": {
-    "lint": "eslint --max-warnings 0 plugin/*.js eslint.config.mjs",
-    "typecheck": "tsc --noEmit --allowJs --checkJs --target es2023 --module commonjs --types node plugin/Accent.js plugin/CardModel.js"
+    "lint": "git ls-files -z -- \"plugin/*.js\" \"eslint.config.mjs\" | xargs -0 -r eslint --max-warnings 0",
+    "typecheck": "git ls-files -z -- \"plugin/*.js\" | xargs -0 -r tsc --noEmit --allowJs --checkJs --target es2023 --module commonjs --types node"
   },
   "devDependencies": {
     "@types/node": "24.10.1",
