@@ -67,7 +67,7 @@ qmllint *args:
         done
     fi
     command -v "$q" >/dev/null 2>&1 || { echo "install Qt 6.8 or later qmllint, or set QMLLINT" >&2; exit 1; }
-    exec "$q" "$@"
+    exec "$q" --json - "$@"
 
 lint-ts:
     npm run lint
