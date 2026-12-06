@@ -14,8 +14,8 @@ max_unpushed_commits = 30
 [[module]]
 name = "tests"
 paths = ["tests/**", "**/tests/**", "**/test_*.py", "**/*_test.py", "**/*.test.*", "**/*.spec.*", "plugin/test-*.js"]
-budget_lines = 367
-reason = "Set 2026-11-25 before the first commit: current size plus 15% after the model test was counted here. Owner to review."
+budget_lines = 675
+reason = "Raised 2026-12-05 with the owner's agreement: 587 lines (the Qt behavior tests and model tests) plus 15%."
 
 [[module]]
 name = "card"
